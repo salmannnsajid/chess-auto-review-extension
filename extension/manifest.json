@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Auto Game Review for Chess.com",
+  "version": "1.4.0",
+  "minimum_chrome_version": "102",
+  "description": "Runs Chess.com game reviews for up to 10 unreviewed games at a time, from your archive or another player's games list.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
