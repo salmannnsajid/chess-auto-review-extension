@@ -62,8 +62,8 @@ const REVIEW_STYLES = `
     .car-review-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
     .car-review-details { overflow: visible; }
   }
-  .car-board-bar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 30px; }
-  .car-board-player { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; margin: 0; overflow: hidden; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .car-board-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 30px; }
+  .car-board-player { display: flex; flex: 1 1 140px; align-items: center; gap: 10px; min-width: 0; margin: 0; overflow: hidden; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
   .car-board-avatar { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #ebe9e5;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.08); }
   .car-board-avatar img { width: 22px; height: 22px; }
@@ -119,6 +119,13 @@ const REVIEW_STYLES = `
   .car-review :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     .car-review[open] { animation: none; }
+  }
+  @media (max-width: 520px) {
+    .car-review { --car-middle: 76px; --car-board-size: min(calc(100vw - 58px), calc(100vh - 240px)); }
+    .car-review-body { padding: 16px 12px; }
+    .car-review-subtitle { display: none; }
+    .car-players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+    .car-players-caption { grid-area: 1 / 1 / 2 / -1; }
   }
   ${BOARD_STYLES}
   ${BADGE_COLORS}
