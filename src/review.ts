@@ -94,8 +94,11 @@ export function summariseGame(game: PlayedGame, evaluations: PositionEvaluation[
       san: move.san,
       label,
       explanation,
+      fenAfter: game.fens[ply + 1],
+      played: { from: move.from, to: move.to },
+      better: best && best.san !== move.san ? { from: best.from, to: best.to } : null,
     };
   });
 
-  return { white, black, moves };
+  return { startFen: game.fens[0], white, black, moves };
 }

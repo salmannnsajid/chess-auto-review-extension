@@ -16,15 +16,24 @@ export interface PlayerSummary {
   counts: Record<MoveLabel, number>;
 }
 
+export interface BoardMove {
+  from: string;
+  to: string;
+}
+
 export interface ReviewedMove {
   moveNumber: number;
   isWhiteMove: boolean;
   san: string;
   label: MoveLabel;
   explanation: string;
+  fenAfter: string;
+  played: BoardMove;
+  better: BoardMove | null;
 }
 
 export interface StockfishReview {
+  startFen: string;
   white: PlayerSummary;
   black: PlayerSummary;
   moves: ReviewedMove[];

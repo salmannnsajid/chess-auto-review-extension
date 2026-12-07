@@ -41,6 +41,16 @@ test('labels every move, counts the labels and gives the best move for bad ones'
   assert.equal(summary.black.name, 'Bob');
 });
 
+test('gives the board the start position, each position, the played squares and a better move only when one exists', () => {
+  const game = playGame('mC0K');
+  const summary = summariseGame(game, [cp(30, 'e2e4', 20), cp(-30, 'c7c5', -40), cp(500, 'g1f3')], 'Alice', 'Bob');
+  assert.equal(summary.startFen, game.fens[0]);
+  assert.equal(summary.moves[1].fenAfter, game.fens[2]);
+  assert.deepEqual(summary.moves[1].played, { from: 'e7', to: 'e5' });
+  assert.deepEqual(summary.moves[1].better, { from: 'c7', to: 'c5' });
+  assert.equal(summary.moves[0].better, null);
+});
+
 test('marks an only-good engine move as Great', () => {
   const game = playGame('mC0K');
   const summary = summariseGame(game, [cp(0, 'e2e4', -200), cp(0, 'e7e5'), cp(0, 'g1f3')], 'Alice', 'Bob');

@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Auto Game Review for Chess.com",
+  "name": "Free Game Review for Chess.com",
   "version": "1.5.0",
   "minimum_chrome_version": "116",
-  "description": "Runs Chess.com game reviews for up to 10 games at a time, or reviews a game with Stockfish if you don't have Premium.",
+  "description": "Review any finished Chess.com game with Stockfish for free. With Premium, run Chess.com's Game Review on up to 10 games at once.",
+  "homepage_url": "https://github.com/salmannnsajid/chess-auto-review-extension",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",

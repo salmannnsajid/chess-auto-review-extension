@@ -3,9 +3,9 @@
   "version": "1.5.0",
   "private": true,
   "scripts": {
-    "build": "tsc && esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --outdir=extension --target=chrome116 && npm run copy-engine",
-    "copy-engine": "mkdir -p extension/stockfish extension/licenses && cp node_modules/stockfish/bin/stockfish-19-lite-single.js node_modules/stockfish/bin/stockfish-19-lite-single.wasm extension/stockfish/ && cp node_modules/stockfish/Copying.txt extension/licenses/stockfish.txt && cp node_modules/chess.js/LICENSE extension/licenses/chess.js.txt",
-    "watch": "esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --outdir=extension --target=chrome116 --watch",
+    "build": "tsc && esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --loader:.svg=dataurl --outdir=extension --target=chrome116 && npm run copy-engine",
+    "copy-engine": "mkdir -p extension/stockfish extension/licenses && cp node_modules/stockfish/bin/stockfish-19-lite-single.js node_modules/stockfish/bin/stockfish-19-lite-single.wasm extension/stockfish/ && cp node_modules/stockfish/Copying.txt extension/licenses/stockfish.txt && cp node_modules/chess.js/LICENSE extension/licenses/chess.js.txt && cp src/pieces/LICENSE.txt extension/licenses/pieces.txt",
+    "watch": "esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --loader:.svg=dataurl --outdir=extension --target=chrome116 --watch",
     "test": "node --test \"test/*.test.ts\""
   },
   "devDependencies": {

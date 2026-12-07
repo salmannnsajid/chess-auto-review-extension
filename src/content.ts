@@ -19,7 +19,7 @@ import { openReviewPanel } from './review-panel.ts';
   const COLLAPSED_KEY = 'chessAutoReview.collapsed';
   const MAX_GAMES = 10;
   const POLL_MS = 500;
-  const REVIEW_SETTLE_MS = 3000;
+  const REVIEW_START_TIMEOUT_MS = 15000;
   const REVIEW_TIMEOUT_MS = 120000;
   const GAME_LIST_TIMEOUT_MS = 20000;
   const PAUSE_BETWEEN_GAMES_MS = 2000;
@@ -59,7 +59,11 @@ import { openReviewPanel } from './review-panel.ts';
   `;
 
   const IDLE_MESSAGE = 'Reviews only the games that still have a Review button.';
+  const REVIEW_NOT_STARTED_MESSAGE =
+    "Stopped. Chess.com didn't start this review, so your daily review limit may be used up. No Premium? Open a finished game and press Review with Stockfish.";
+  const REVIEW_TIMED_OUT_MESSAGE = 'Stopped. Chess.com took too long to finish this review.';
   const STOCKFISH_IDLE_MESSAGE = 'No Premium? Review this game with Stockfish, right here in your browser.';
+  const GAME_NOUN = 'game reviewed';
   const GAMES_NOUN = 'games reviewed';
   const POSITIONS_NOUN = 'positions analysed';
 
@@ -103,7 +107,7 @@ import { openReviewPanel } from './review-panel.ts';
     const header = createElement('div', 'car-header');
     const title = createElement('h2', 'car-title');
     title.id = 'car-title';
-    title.append(createElement('span', 'car-dot'), 'Auto Review');
+    title.append(createElement('span', 'car-dot'), 'Game Review');
     const toggle = createElement('button', 'car-toggle');
     toggle.type = 'button';
     toggle.setAttribute('aria-controls', 'car-body');
@@ -148,7 +152,7 @@ import { openReviewPanel } from './review-panel.ts';
       body.hidden = collapsed;
       toggle.textContent = collapsed ? '+' : '–';
       toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', collapsed ? 'Expand Auto Review' : 'Minimize Auto Review');
+      toggle.setAttribute('aria-label', collapsed ? 'Expand Game Review' : 'Minimize Game Review');
       localStorage.setItem(COLLAPSED_KEY, String(collapsed));
     }
     toggle.onclick = () => setCollapsed(!body.hidden);
@@ -169,7 +173,7 @@ import { openReviewPanel } from './review-panel.ts';
       showIdle(message: string, reviewed = 0) {
         root.dataset.running = 'false';
         status.textContent = message;
-        showCount(reviewed, null, GAMES_NOUN);
+        showCount(reviewed, null, reviewed === 1 ? GAME_NOUN : GAMES_NOUN);
         count.hidden = reviewed === 0;
         field.hidden = !isGameListPage();
         button.hidden = !isGameListPage();
@@ -306,10 +310,14 @@ import { openReviewPanel } from './review-panel.ts';
     const startState = loadState();
     if (!startState) return;
     panel?.showRunning('Reviewing this game…', startState);
-    await sleep(REVIEW_SETTLE_MS);
-    await waitFor(() => !document.querySelector(LOADER_SELECTOR), REVIEW_TIMEOUT_MS);
+    const started = await waitFor(() => document.querySelector(LOADER_SELECTOR), REVIEW_START_TIMEOUT_MS);
+    const finished = started && (await waitFor(() => !document.querySelector(LOADER_SELECTOR), REVIEW_TIMEOUT_MS));
     const state = loadState();
     if (!state) return;
+    if (!finished) {
+      finish(started ? REVIEW_TIMED_OUT_MESSAGE : REVIEW_NOT_STARTED_MESSAGE, state.reviewed);
+      return;
+    }
     const reviewedState = { ...state, reviewed: state.reviewed + 1 };
     saveState(reviewedState);
     panel?.showRunning('Review finished.', reviewedState);
@@ -318,7 +326,8 @@ import { openReviewPanel } from './review-panel.ts';
 
   function showReview(review: StockfishReview) {
     reviewDialog?.close();
-    reviewDialog = openReviewPanel(review);
+    const viewer = new URLSearchParams(location.search).get('username')?.toLowerCase();
+    reviewDialog = openReviewPanel(review, viewer === review.black.name.toLowerCase());
   }
 
   function cancelStockfish() {
