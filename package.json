@@ -1,12 +1,22 @@
 {
   "name": "chess-auto-review-extension",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc --watch"
+    "build": "tsc && esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --outdir=extension --target=chrome116 && npm run copy-engine",
+    "copy-engine": "mkdir -p extension/stockfish extension/licenses && cp node_modules/stockfish/bin/stockfish-19-lite-single.js node_modules/stockfish/bin/stockfish-19-lite-single.wasm extension/stockfish/ && cp node_modules/stockfish/Copying.txt extension/licenses/stockfish.txt && cp node_modules/chess.js/LICENSE extension/licenses/chess.js.txt",
+    "watch": "esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --outdir=extension --target=chrome116 --watch",
+    "test": "node --test \"test/*.test.ts\""
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
-  }
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.1"
+  },
+  "license": "GPL-3.0-or-later"
 }

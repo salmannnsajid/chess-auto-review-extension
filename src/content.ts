@@ -1,3 +1,8 @@
+import { gameOnPage, loadFinishedGame, type GameAddress } from './chess-com-game.ts';
+import { createElement } from './dom.ts';
+import { OPEN_ENGINE_MESSAGE, REVIEW_PORT_NAME, type ReviewRequest, type ReviewUpdate, type StockfishReview } from './messages.ts';
+import { openReviewPanel } from './review-panel.ts';
+
 (() => {
   interface RunState {
     listUrl: string;
@@ -54,6 +59,9 @@
   `;
 
   const IDLE_MESSAGE = 'Reviews only the games that still have a Review button.';
+  const STOCKFISH_IDLE_MESSAGE = 'No Premium? Review this game with Stockfish, right here in your browser.';
+  const GAMES_NOUN = 'games reviewed';
+  const POSITIONS_NOUN = 'positions analysed';
 
   const isGameListPage = () => /^\/(games\/archive|member\/[^/]+\/games)/.test(location.pathname);
   const isReviewPage = () => location.pathname.startsWith('/analysis/game/');
@@ -82,17 +90,6 @@
   function parseLimit(value: unknown): number | null {
     const limit = Number(value);
     return Number.isInteger(limit) && limit >= 1 && limit <= MAX_GAMES ? limit : null;
-  }
-
-  function createElement<Tag extends keyof HTMLElementTagNameMap>(
-    tag: Tag,
-    className?: string,
-    text?: string,
-  ): HTMLElementTagNameMap[Tag] {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text) element.textContent = text;
-    return element;
   }
 
   function createPanel() {
@@ -157,14 +154,14 @@
     toggle.onclick = () => setCollapsed(!body.hidden);
     setCollapsed(localStorage.getItem(COLLAPSED_KEY) === 'true');
 
-    function showCount(reviewed: number, limit: number | null) {
-      countNumber.textContent = String(reviewed);
-      countLabel.textContent = limit ? `of ${limit} games reviewed` : 'games reviewed';
-      progress.hidden = !limit;
-      if (limit) {
-        progress.setAttribute('aria-valuemax', String(limit));
-        progress.setAttribute('aria-valuenow', String(reviewed));
-        progressBar.style.width = `${Math.min(100, (reviewed / limit) * 100)}%`;
+    function showCount(done: number, total: number | null, noun: string) {
+      countNumber.textContent = String(done);
+      countLabel.textContent = total ? `of ${total} ${noun}` : noun;
+      progress.hidden = !total;
+      if (total) {
+        progress.setAttribute('aria-valuemax', String(total));
+        progress.setAttribute('aria-valuenow', String(done));
+        progressBar.style.width = `${Math.min(100, (done / total) * 100)}%`;
       }
     }
 
@@ -172,7 +169,7 @@
       showIdle(message: string, reviewed = 0) {
         root.dataset.running = 'false';
         status.textContent = message;
-        showCount(reviewed, null);
+        showCount(reviewed, null, GAMES_NOUN);
         count.hidden = reviewed === 0;
         field.hidden = !isGameListPage();
         button.hidden = !isGameListPage();
@@ -192,12 +189,42 @@
       showRunning(message: string, { reviewed, limit }: Progress) {
         root.dataset.running = 'true';
         status.textContent = message;
-        showCount(reviewed, limit);
+        showCount(reviewed, limit, GAMES_NOUN);
         count.hidden = false;
         field.hidden = true;
         button.hidden = false;
         button.textContent = 'Stop';
         button.onclick = stop;
+      },
+      showStockfishOffer(message: string) {
+        root.dataset.running = 'false';
+        status.textContent = message;
+        count.hidden = true;
+        progress.hidden = true;
+        field.hidden = true;
+        button.hidden = false;
+        button.textContent = 'Review with Stockfish';
+        button.onclick = reviewWithStockfish;
+      },
+      showStockfishProgress(done: number, total: number) {
+        root.dataset.running = 'true';
+        status.textContent = total ? 'Analysing the game with Stockfish…' : 'Starting Stockfish…';
+        showCount(done, total || null, POSITIONS_NOUN);
+        count.hidden = !total;
+        field.hidden = true;
+        button.hidden = false;
+        button.textContent = 'Stop';
+        button.onclick = stopStockfish;
+      },
+      showStockfishReady(review: StockfishReview) {
+        root.dataset.running = 'false';
+        status.textContent = 'Review ready.';
+        count.hidden = true;
+        progress.hidden = true;
+        field.hidden = true;
+        button.hidden = false;
+        button.textContent = 'Show review';
+        button.onclick = () => showReview(review);
       },
       remove() {
         root.remove();
@@ -289,6 +316,68 @@
     goToNextGame();
   }
 
+  function showReview(review: StockfishReview) {
+    reviewDialog?.close();
+    reviewDialog = openReviewPanel(review);
+  }
+
+  function cancelStockfish() {
+    stockfishRun++;
+    stockfishPort?.disconnect();
+    stockfishPort = null;
+  }
+
+  function stopStockfish() {
+    cancelStockfish();
+    panel?.showStockfishOffer(STOCKFISH_IDLE_MESSAGE);
+  }
+
+  async function reviewWithStockfish() {
+    const game = stockfishGame;
+    if (!game) return;
+    cancelStockfish();
+    const run = stockfishRun;
+    panel?.showStockfishProgress(0, 0);
+
+    const engineOpened = await chrome.runtime.sendMessage(OPEN_ENGINE_MESSAGE).catch(() => false);
+    if (run !== stockfishRun) return;
+    if (engineOpened !== true) {
+      panel?.showStockfishOffer('Could not start Stockfish. Reload the page and try again.');
+      return;
+    }
+
+    const port = chrome.runtime.connect({ name: REVIEW_PORT_NAME });
+    stockfishPort = port;
+    port.onMessage.addListener((update: ReviewUpdate) => {
+      if (update.type === 'progress') {
+        panel?.showStockfishProgress(update.done, update.total);
+        return;
+      }
+      cancelStockfish();
+      if (update.type === 'done') {
+        panel?.showStockfishReady(update.review);
+        showReview(update.review);
+      } else {
+        panel?.showStockfishOffer(update.message);
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (stockfishPort !== port) return;
+      stockfishPort = null;
+      panel?.showStockfishOffer('Stockfish stopped unexpectedly. Try again.');
+    });
+    port.postMessage(game);
+  }
+
+  async function offerStockfishWhenFinished(address: GameAddress) {
+    const pathname = location.pathname;
+    const game = await loadFinishedGame(address);
+    if (!game || panel || location.pathname !== pathname) return;
+    stockfishGame = game;
+    panel = createPanel();
+    panel.showStockfishOffer(STOCKFISH_IDLE_MESSAGE);
+  }
+
   function createIdlePanel() {
     const idlePanel = createPanel();
     idlePanel.showIdle(IDLE_MESSAGE);
@@ -297,13 +386,30 @@
 
   let panel: Panel | null = null;
   let currentPath = location.pathname;
+  let stockfishPort: chrome.runtime.Port | null = null;
+  let stockfishRun = 0;
+  let stockfishGame: ReviewRequest | null = null;
+  let reviewDialog: HTMLDialogElement | null = null;
+
+  function showPanelForPage() {
+    if (isGameListPage()) {
+      panel = createIdlePanel();
+      return;
+    }
+    const address = gameOnPage(location.pathname);
+    if (address) offerStockfishWhenFinished(address);
+  }
 
   function handleNavigation() {
     if (location.pathname === currentPath) return;
     currentPath = location.pathname;
+    cancelStockfish();
+    stockfishGame = null;
+    reviewDialog?.close();
     if (panel && loadState()) return;
     panel?.remove();
-    panel = isGameListPage() ? createIdlePanel() : null;
+    panel = null;
+    showPanelForPage();
   }
 
   const savedState = loadState();
@@ -314,8 +420,8 @@
   } else if (savedState && isReviewPage()) {
     panel = createPanel();
     reviewCurrentGame();
-  } else if (isGameListPage()) {
-    panel = createIdlePanel();
+  } else {
+    showPanelForPage();
   }
   navigation.addEventListener('currententrychange', handleNavigation);
 })();
