@@ -21,12 +21,21 @@ export interface BoardMove {
   to: string;
 }
 
+export interface LineMove {
+  san: string;
+  played: BoardMove;
+  fenAfter: string;
+}
+
 export interface ReviewedMove {
   moveNumber: number;
   isWhiteMove: boolean;
   san: string;
   label: MoveLabel;
-  explanation: string;
+  evalAfter: string;
+  whiteWinAfter: number;
+  bestMove: string | null;
+  line: LineMove[];
   fenAfter: string;
   played: BoardMove;
   better: BoardMove | null;
@@ -34,6 +43,8 @@ export interface ReviewedMove {
 
 export interface StockfishReview {
   startFen: string;
+  startEval: string;
+  startWhiteWin: number;
   white: PlayerSummary;
   black: PlayerSummary;
   moves: ReviewedMove[];

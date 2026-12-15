@@ -1,9 +1,14 @@
-import { BOARD_STYLES, createBoard, kingImage } from './board.ts';
+import { BOARD_STYLES, createBoard, kingImage, type BoardPosition } from './board.ts';
 import { createElement } from './dom.ts';
 import { MOVE_LABELS, type MoveLabel } from './labels.ts';
 import type { PlayerSummary, ReviewedMove, StockfishReview } from './messages.ts';
 
 type Side = 'white' | 'black';
+
+interface LineView {
+  ply: number;
+  index: number;
+}
 
 const LABEL_BADGES: Record<MoveLabel, { symbol: string; color: string }> = {
   Brilliant: { symbol: '!!', color: '#1baca6' },
@@ -17,7 +22,10 @@ const LABEL_BADGES: Record<MoveLabel, { symbol: string; color: string }> = {
   Blunder: { symbol: '??', color: '#c93430' },
 };
 
-const BADGE_COLORS = MOVE_LABELS.map((label) => `.car-badge[data-label="${label}"] { background: ${LABEL_BADGES[label].color}; }`).join('\n');
+const BADGE_COLORS = MOVE_LABELS.map(
+  (label) =>
+    `.car-badge[data-label="${label}"] { background: ${LABEL_BADGES[label].color}; }\n  .car-detail-label[data-label="${label}"] { color: color-mix(in srgb, ${LABEL_BADGES[label].color} 70%, #fff); }`,
+).join('\n');
 
 const HIGHLIGHTED_LABELS: readonly MoveLabel[] = ['Brilliant', 'Great', 'Blunder'];
 
@@ -62,6 +70,15 @@ const REVIEW_STYLES = `
     .car-review-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
     .car-review-details { overflow: visible; }
   }
+  .car-board-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
+  .car-eval-bar { position: relative; overflow: hidden; border-radius: 6px; background: #403d39; }
+  .car-eval-fill { position: absolute; inset: auto 0 0; background: #f4f3f0; transition: height 0.25s ease-out; }
+  .car-eval-bar[data-flipped="true"] .car-eval-fill { inset: 0 0 auto; }
+  .car-eval-text { position: absolute; inset-inline: 0; font-size: 10px; font-weight: 700; line-height: 1; text-align: center; }
+  .car-eval-bar[data-white-leads="true"] .car-eval-text { bottom: 4px; color: #262421; }
+  .car-eval-bar[data-white-leads="false"] .car-eval-text { top: 4px; color: #f4f3f0; }
+  .car-eval-bar[data-flipped="true"][data-white-leads="true"] .car-eval-text { top: 4px; bottom: auto; }
+  .car-eval-bar[data-flipped="true"][data-white-leads="false"] .car-eval-text { top: auto; bottom: 4px; }
   .car-board-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 30px; }
   .car-board-player { display: flex; flex: 1 1 140px; align-items: center; gap: 10px; min-width: 0; margin: 0; overflow: hidden; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
   .car-board-avatar { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #ebe9e5;
@@ -73,6 +90,7 @@ const REVIEW_STYLES = `
   .car-board-button { display: grid; flex: none; place-items: center; min-width: 30px; height: 30px; padding: 0 10px; border: none; border-radius: 8px;
     background: #34322f; color: #d0cfcc; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .car-board-button:hover { background: #45423e; color: #fff; }
+  .car-board-button[hidden] { display: none; }
   .car-board-button[aria-disabled="true"] { opacity: 0.4; cursor: default; }
   .car-board-button[aria-disabled="true"]:hover { background: #34322f; color: #d0cfcc; }
   .car-board-step { padding: 0; }
@@ -110,15 +128,35 @@ const REVIEW_STYLES = `
   .car-san { color: #fff; font-weight: 600; white-space: nowrap; }
   .car-moves tbody tr.car-detail-row:hover { background: none; }
   .car-detail-row td { padding: 4px 8px 8px; text-align: left; }
-  .car-detail { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: #2c2a27; }
-  .car-detail-title { display: flex; align-items: center; gap: 8px; margin: 0; color: #fff; font-weight: 700; }
-  .car-detail-label { color: #a7a6a2; font-weight: 500; }
-  .car-detail-text { margin: 0; color: #d6d4d1; }
+  .car-detail { display: grid; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #2c2a27; box-shadow: inset 0 0 0 1px #3a3835; }
+  .car-detail-title { display: flex; align-items: center; gap: 8px; margin: 0; color: #fff; font-size: 15px; font-weight: 700; }
+  .car-detail-label { font-weight: 600; }
+  .car-best { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(129, 182, 76, 0.12); color: #e8e6e3; }
+  .car-best-label { color: #a3d16f; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+  .car-best-move { min-width: 0; font-weight: 600; }
+  .car-line-section { display: grid; gap: 8px; }
+  .car-line-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; color: #a7a6a2; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.08em; text-transform: uppercase; }
+  .car-line-hint { color: #6f6d6a; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+  .car-line-hint[data-active="true"] { color: #a3d16f; font-weight: 700; }
+  .car-line-progress { height: 3px; overflow: hidden; border-radius: 2px; background: #3a3835; }
+  .car-line-progress span { display: block; width: var(--car-line-done, 0%); height: 100%; border-radius: inherit; background: #81b64c; transition: width 0.2s ease-out; }
+  .car-line { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-top: 2px; }
+  .car-line-step { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .car-line-number { min-width: 22px; color: #6f6d6a; font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .car-line-move { padding: 4px 8px; border: none; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer;
+    transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+  .car-line-move[data-side="white"] { background: #e6e3dd; color: #262421; }
+  .car-line-move[data-side="white"]:hover { background: #fff; }
+  .car-line-move[data-side="black"] { background: #1a1917; color: #e8e6e3; box-shadow: inset 0 0 0 1px #45423e; }
+  .car-line-move[data-side="black"]:hover { background: #3a3835; }
+  .car-line-move[aria-current="step"] { background: #81b64c; color: #fff; box-shadow: 0 0 0 3px rgba(129, 182, 76, 0.3); }
   .car-review-note { margin: 0; color: #8b8987; font-size: 12px; text-align: center; }
   .car-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .car-review :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     .car-review[open] { animation: none; }
+    .car-eval-fill, .car-line-move, .car-line-progress span { transition: none; }
   }
   @media (max-width: 520px) {
     .car-review { --car-middle: 76px; --car-board-size: min(calc(100vw - 58px), calc(100vh - 240px)); }
@@ -205,17 +243,70 @@ function labelsTable(white: PlayerSummary, black: PlayerSummary, onJump: (side: 
   return table;
 }
 
+const LINE_HINT = 'Click a move to see it on the board';
+
+function turnOf(fen: string) {
+  const [, side, , , , moveNumber] = fen.split(' ');
+  return { number: Number(moveNumber), whiteToMove: side === 'w' };
+}
+
 const moveName = (move: ReviewedMove) => `${move.moveNumber}${move.isWhiteMove ? '.' : '...'} ${move.san}`;
 
-function moveDetail(move: ReviewedMove) {
+function moveDetail(move: ReviewedMove, onLineMove: (index: number) => void) {
   const detail = createElement('div', 'car-detail');
   const title = createElement('p', 'car-detail-title');
-  title.append(badge(move.label), moveName(move), createElement('span', 'car-detail-label', move.label));
-  detail.append(title, createElement('p', 'car-detail-text', move.explanation));
+  const label = createElement('span', 'car-detail-label', move.label);
+  label.dataset.label = move.label;
+  title.append(badge(move.label), moveName(move), label);
+  detail.append(title);
+  if (move.bestMove) {
+    const best = createElement('p', 'car-best');
+    best.append(badge('Best'), createElement('span', 'car-best-label', 'Best'), createElement('span', 'car-best-move', move.bestMove));
+    detail.append(best);
+  }
+  if (move.line.length > 0) {
+    const lineSection = createElement('div', 'car-line-section');
+    const heading = createElement('p', 'car-line-title', 'Stockfish line');
+    heading.id = `car-line-title-${move.moveNumber}-${move.isWhiteMove ? 'w' : 'b'}`;
+    heading.append(createElement('span', 'car-line-hint', LINE_HINT));
+    const progress = createElement('div', 'car-line-progress');
+    progress.setAttribute('aria-hidden', 'true');
+    progress.append(createElement('span'));
+    const line = createElement('div', 'car-line');
+    line.setAttribute('role', 'group');
+    line.setAttribute('aria-labelledby', heading.id);
+    let step = createElement('span', 'car-line-step');
+    move.line.forEach((lineMove, index) => {
+      const fenBefore = index === 0 ? move.fenAfter : move.line[index - 1].fenAfter;
+      const { number, whiteToMove } = turnOf(fenBefore);
+      if (whiteToMove || index === 0) {
+        step = createElement('span', 'car-line-step');
+        const moveNumber = createElement('span', 'car-line-number', whiteToMove ? `${number}.` : `${number}…`);
+        moveNumber.setAttribute('aria-hidden', 'true');
+        step.append(moveNumber);
+        line.append(step);
+      }
+      const button = createElement('button', 'car-line-move', lineMove.san);
+      button.type = 'button';
+      button.dataset.index = String(index);
+      button.dataset.side = whiteToMove ? 'white' : 'black';
+      button.setAttribute('aria-label', `${number}${whiteToMove ? '.' : '...'} ${lineMove.san}`);
+      button.onclick = () => onLineMove(index);
+      step.append(button);
+    });
+    lineSection.append(heading, progress, line);
+    detail.append(lineSection);
+  }
   return detail;
 }
 
-function movesTable(moves: ReviewedMove[], white: PlayerSummary, black: PlayerSummary, onOpen: (ply: number) => void) {
+function movesTable(
+  moves: ReviewedMove[],
+  white: PlayerSummary,
+  black: PlayerSummary,
+  onOpen: (ply: number) => void,
+  onLineMove: (ply: number, index: number) => void,
+) {
   const buttons: HTMLButtonElement[] = [];
   const detailRows: HTMLTableRowElement[] = [];
   let openPly: number | null = null;
@@ -230,7 +321,7 @@ function movesTable(moves: ReviewedMove[], white: PlayerSummary, black: PlayerSu
   function open(ply: number) {
     close();
     buttons[ply].setAttribute('aria-expanded', 'true');
-    detailRows[ply].firstElementChild?.replaceChildren(moveDetail(moves[ply]));
+    detailRows[ply].firstElementChild?.replaceChildren(moveDetail(moves[ply], (index) => onLineMove(ply, index)));
     detailRows[ply].hidden = false;
     openPly = ply;
     return { button: buttons[ply], detailRow: detailRows[ply] };
@@ -282,7 +373,28 @@ function movesTable(moves: ReviewedMove[], white: PlayerSummary, black: PlayerSu
     row.append(moveCell(turn.white, detailRow), number, moveCell(turn.black, detailRow));
     body.append(row, detailRow);
   }
-  return { table, open, close };
+  function markLineMove(ply: number | null, index: number | null) {
+    const active = ply !== null && ply === openPly && index !== null;
+    if (openPly === null) return;
+    const detail = detailRows[openPly];
+    const buttons = detail.querySelectorAll<HTMLButtonElement>('.car-line-move');
+    const hint = detail.querySelector<HTMLElement>('.car-line-hint');
+    if (hint) {
+      hint.dataset.active = String(active);
+      hint.textContent = active && index !== null ? `${index + 1} / ${buttons.length}` : LINE_HINT;
+    }
+    const progress = detail.querySelector<HTMLElement>('.car-line-progress');
+    if (progress) {
+      progress.dataset.active = String(active);
+      progress.style.setProperty('--car-line-done', active && index !== null ? `${((index + 1) / buttons.length) * 100}%` : '0%');
+    }
+    for (const button of buttons) {
+      if (active && Number(button.dataset.index) === index) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    }
+  }
+
+  return { table, open, close, markLineMove };
 }
 
 function boardButton(className: string, text = '') {
@@ -312,9 +424,48 @@ function boardPlayer() {
   };
 }
 
+const shortEval = (text: string) => {
+  if (text === 'Checkmate') return '#';
+  if (text.startsWith('#')) return `M${text.replace(/^#-?/, '')}`;
+  return Math.abs(Number(text)).toFixed(1);
+};
+
+function evalBar() {
+  const element = createElement('div', 'car-eval-bar');
+  element.setAttribute('role', 'img');
+  const fill = createElement('div', 'car-eval-fill');
+  const text = createElement('span', 'car-eval-text');
+  text.setAttribute('aria-hidden', 'true');
+  element.append(fill, text);
+  return {
+    element,
+    show(evaluation: string, whiteWin: number) {
+      fill.style.height = `${whiteWin}%`;
+      text.textContent = shortEval(evaluation);
+      element.dataset.whiteLeads = String(whiteWin >= 50);
+      element.setAttribute('aria-label', `Evaluation ${evaluation}`);
+    },
+    flip(blackAtBottom: boolean) {
+      element.dataset.flipped = String(blackAtBottom);
+    },
+  };
+}
+
+interface BoardView {
+  position: BoardPosition;
+  animate: boolean;
+  status: (Node | string)[];
+  evaluation: { text: string; whiteWin: number };
+  canGoBack: boolean;
+  canGoForward: boolean;
+  inLine: boolean;
+}
+
 function boardSection(review: StockfishReview, startWithBlackAtBottom: boolean) {
   const board = createBoard(startWithBlackAtBottom);
+  const bar = evalBar();
   let blackAtBottom = startWithBlackAtBottom;
+  bar.flip(blackAtBottom);
   const topPlayer = boardPlayer();
   const bottomPlayer = boardPlayer();
   const showPlayers = () => {
@@ -330,46 +481,39 @@ function boardSection(review: StockfishReview, startWithBlackAtBottom: boolean) 
   next.setAttribute('aria-label', 'Next move');
   const flip = boardButton('car-board-flip', 'Flip');
   flip.setAttribute('aria-label', 'Flip board');
+  const backToGame = boardButton('car-board-back', 'Back to game');
+  backToGame.hidden = true;
 
   flip.onclick = () => {
     blackAtBottom = !blackAtBottom;
     board.flip();
+    bar.flip(blackAtBottom);
     showPlayers();
   };
-
-  let currentPly = -1;
-  const lastPly = review.moves.length - 1;
-  function showPly(ply: number) {
-    const movesForward = ply === currentPly + 1;
-    currentPly = ply;
-    const move = ply >= 0 ? review.moves[ply] : null;
-    board.show(
-      move
-        ? { fen: move.fenAfter, played: move.played, better: move.better, marker: badge(move.label), description: `Position after ${moveName(move)}, ${move.label}` }
-        : { fen: review.startFen, played: null, better: null, marker: null, description: 'Starting position' },
-      movesForward,
-    );
-    status.replaceChildren(...(move ? [badge(move.label), moveName(move)] : ['Starting position']));
-    previous.setAttribute('aria-disabled', String(ply < 0));
-    next.setAttribute('aria-disabled', String(ply >= lastPly));
-  }
-  showPly(-1);
 
   const topBar = createElement('div', 'car-board-bar');
   topBar.append(topPlayer.element, flip);
   const bottomBar = createElement('div', 'car-board-bar');
-  bottomBar.append(bottomPlayer.element, status, previous, next);
+  bottomBar.append(bottomPlayer.element, status, backToGame, previous, next);
+  const boardRow = createElement('div', 'car-board-row');
+  boardRow.append(bar.element, board.element);
   const element = createElement('section', 'car-board-section');
   element.setAttribute('aria-label', 'Board');
-  element.append(topBar, board.element, bottomBar);
+  element.append(topBar, boardRow, bottomBar);
 
   return {
     element,
     previous,
     next,
-    showPly,
-    stepTarget: (delta: number) => Math.min(lastPly, Math.max(-1, currentPly + delta)),
-    currentPly: () => currentPly,
+    backToGame,
+    show(view: BoardView) {
+      board.show(view.position, view.animate);
+      bar.show(view.evaluation.text, view.evaluation.whiteWin);
+      status.replaceChildren(...view.status);
+      previous.setAttribute('aria-disabled', String(!view.canGoBack));
+      next.setAttribute('aria-disabled', String(!view.canGoForward));
+      backToGame.hidden = !view.inLine;
+    },
   };
 }
 
@@ -422,14 +566,65 @@ export function openReviewPanel(review: StockfishReview, blackAtBottom: boolean)
   caption.setAttribute('aria-hidden', 'true');
   players.append(playerCard(review.white, 'white'), caption, playerCard(review.black, 'black'));
 
+  const lastPly = review.moves.length - 1;
+  let currentPly = -1;
+  let lineView: LineView | null = null;
   const boardView = boardSection(review, blackAtBottom);
-  const moveList = movesTable(review.moves, review.white, review.black, (ply) => boardView.showPly(ply));
+
+  function showGame(ply: number, animate: boolean) {
+    lineView = null;
+    currentPly = ply;
+    const move = ply >= 0 ? review.moves[ply] : null;
+    const position: BoardPosition = move
+      ? { fen: move.fenAfter, played: move.played, better: move.better, marker: badge(move.label), description: `Position after ${moveName(move)}, ${move.label}` }
+      : { fen: review.startFen, played: null, better: null, marker: null, description: 'Starting position' };
+    boardView.show({
+      position,
+      animate,
+      status: move ? [badge(move.label), moveName(move)] : ['Starting position'],
+      evaluation: move ? { text: move.evalAfter, whiteWin: move.whiteWinAfter } : { text: review.startEval, whiteWin: review.startWhiteWin },
+      canGoBack: ply >= 0,
+      canGoForward: ply < lastPly,
+      inLine: false,
+    });
+    moveList.markLineMove(null, null);
+  }
+
+  function lineMoveName(ply: number, index: number) {
+    const line = review.moves[ply].line;
+    const { number, whiteToMove } = turnOf(index === 0 ? review.moves[ply].fenAfter : line[index - 1].fenAfter);
+    return `${number}${whiteToMove ? '.' : '...'} ${line[index].san}`;
+  }
+
+  function showLine(ply: number, index: number, animate: boolean) {
+    if (index < 0) {
+      showGame(ply, false);
+      return;
+    }
+    lineView = { ply, index };
+    currentPly = ply;
+    const move = review.moves[ply];
+    const lineMove = move.line[index];
+    const name = lineMoveName(ply, index);
+    boardView.show({
+      position: { fen: lineMove.fenAfter, played: lineMove.played, better: null, marker: null, description: `Stockfish line, position after ${name}` },
+      animate,
+      status: [`Line: ${name}`],
+      evaluation: { text: move.evalAfter, whiteWin: move.whiteWinAfter },
+      canGoBack: true,
+      canGoForward: index < move.line.length - 1,
+      inLine: true,
+    });
+    moveList.markLineMove(ply, index);
+  }
+
+  const moveList = movesTable(review.moves, review.white, review.black, (ply) => showGame(ply, ply === currentPly + 1), (ply, index) => showLine(ply, index, false));
   const body = createElement('div', 'car-review-body');
   body.id = 'car-review-body';
   const details = createElement('div', 'car-review-details');
 
   function goTo(ply: number) {
-    boardView.showPly(ply);
+    showGame(ply, ply === currentPly + 1);
     if (ply < 0) {
       moveList.close();
       return;
@@ -440,21 +635,31 @@ export function openReviewPanel(review: StockfishReview, blackAtBottom: boolean)
   }
 
   function step(delta: number) {
-    const ply = boardView.stepTarget(delta);
-    if (ply !== boardView.currentPly()) goTo(ply);
+    if (lineView) {
+      const index = Math.min(review.moves[lineView.ply].line.length - 1, lineView.index + delta);
+      if (index !== lineView.index) showLine(lineView.ply, index, delta > 0);
+      return;
+    }
+    const ply = Math.min(lastPly, Math.max(-1, currentPly + delta));
+    if (ply !== currentPly) goTo(ply);
   }
 
   function goToNextMove(side: Side, label: MoveLabel) {
     const plies = review.moves.flatMap((move, ply) => (move.isWhiteMove === (side === 'white') && move.label === label ? [ply] : []));
-    goTo(plies.find((ply) => ply > boardView.currentPly()) ?? plies[0]);
+    goTo(plies.find((ply) => ply > currentPly) ?? plies[0]);
   }
   boardView.previous.onclick = () => step(-1);
   boardView.next.onclick = () => step(1);
+  boardView.backToGame.onclick = () => {
+    showGame(currentPly, false);
+    moveList.open(currentPly).button.focus();
+  };
+  showGame(-1, false);
 
   details.append(
     players,
     section('Move types · click a number to jump to the move', labelsTable(review.white, review.black, goToNextMove)),
-    section('Moves · click a move to see why', moveList.table),
+    section('Moves · click a move to see what Stockfish found', moveList.table),
     createElement(
       'p',
       'car-review-note',

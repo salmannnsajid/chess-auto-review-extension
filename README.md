@@ -13,11 +13,11 @@ A Chrome extension that reviews your Chess.com games. It does two things:
 
 ### How to use it
 
-1. Open any finished game, on its game page (chess.com/game/live/…) or its review page (chess.com/analysis/game/live/…).
+1. Finish a game, or open any finished game on its game page (chess.com/game/live/…) or its review page (chess.com/analysis/game/live/…). When a game you're playing ends, the panel appears as soon as Chess.com shows its game-over popup.
 2. Press **Review with Stockfish** in the panel. The button only appears once the game is over.
 3. Wait a few seconds while Stockfish analyses the game. The panel shows how many positions are done.
 4. A review window opens in the middle of the page, with its own board on the left and the review on the right.
-5. Click any move in the list to see why it got its label and the position on the review's own board.
+5. Click any move in the list to see Stockfish's best move and its line, which you can play out on the board, and the position on the review's own board with Stockfish's eval beside it.
 
 Step through the game with the ‹ › buttons above the board or the arrow keys. **Flip** turns the board around. When you step forward, the piece slides to its new square. Press – at the top to shrink the window to a small button in the corner, so you can use Chess.com's page, and press the arrow on it to come back to the same move. Close it with × or Esc. Press **Show review** to open it again on the same page.
 
@@ -25,29 +25,29 @@ Step through the game with the ‹ › buttons above the board or the arrow keys
 
 - Accuracy for both players
 - How many moves of each type each player made: Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss and Blunder. A type that neither player made is left out. Click a number to jump to that player's moves of that type, one after another.
-- A board showing the position after each move, with the move highlighted, its label on the square it went to, and an arrow for the better move when there was one. If you opened the game from your own games list, your side is at the bottom.
+- A board showing the position after each move, with the move highlighted, its label on the square it went to, and an arrow for the better move when there was one, and an eval bar beside it showing Stockfish's eval of that position. If you opened the game from your own games list, your side is at the bottom.
 - Every move of the game with its label. Brilliant, Great and Blunder moves are highlighted.
 
 <img src="store-assets/screenshot-2-review.png" alt="The review window with its board, accuracy and move types" width="640">
 
-Click a move to see a short reason in plain words, using piece names instead of chess notation, for example: "Moving your pawn to g5 is a blunder. It loses a knight: …". It tells you what the move wins or gives away, what would have been better, and how your winning chances changed.
+Click a move to see what Stockfish returned for it: the best move when you played something else, and Stockfish's whole line after your move. The best move is written with piece names, for example "Moving your knight to f3". The line's moves are buttons: click one to play the line up to that move on the board, step through it with the arrow keys, and press Back to game to return.
 
-<img src="store-assets/screenshot-3-move.png" alt="Why a move got its label" width="640">
+<img src="store-assets/screenshot-3-move.png" alt="A move with its label, Stockfish's best move and its line played out on the board" width="640">
 
 ### What happens behind the scenes
 
 1. The extension reads the game's moves from Chess.com and checks that the game is over. It does nothing while a game is being played.
 2. Stockfish 19, which comes with the extension, looks at every position of the game in your browser. Nothing is sent anywhere.
-3. Each move is labelled by how much it changes the player's winning chances, compared with the best move Stockfish found.
-4. The reasons are made by playing out Stockfish's line after the move, to see what it wins, loses or allows.
+3. Each move is labelled by how much it changes the player's winning chances, compared with the best move Stockfish found. A move that gives up a piece and is close to the best is looked at again, deeper, so a real sacrifice isn't missed.
+4. Each move shows only what Stockfish returned: its eval on the eval bar, the best move and Stockfish's line, with the best move put into words. The extension adds no reasons of its own.
 
 ### How moves are labelled
 
 - **Best, Excellent, Good, Inaccuracy, Mistake, Blunder:** from smallest to biggest drop in winning chances.
-- **Blunder** also covers a mistake that gives away a knight's worth of material or more.
-- **Brilliant:** the best move, it gives up a piece, and no other move kept you winning.
-- **Great:** the only good move in the position.
-- **Miss:** not taking advantage of your opponent's mistake.
+- **Best:** the move Stockfish picked. Any other move gets a label from the drop in winning chances: under 2 points Excellent, under 5 Good, under 10 Inaccuracy, under 20 Mistake, 20 or more Blunder.
+- **Brilliant:** a move that gives up a piece (by moving it where it can be taken, or by leaving one there), is the best move or loses less than 5 points, and leaves you at least level.
+- **Great:** the best move when Stockfish's second choice loses 10 points or more, unless it is a recapture or checkmate.
+- **Miss:** right after your opponent lost 10 points or more, a move that loses 10 points or more but no more than they gave you.
 
 Accuracy is worked out the way Lichess does it. Results can differ from Chess.com's Game Review, which uses its own rules. There is no Book label, because the extension has no opening database.
 
@@ -75,11 +75,11 @@ You can make the panel smaller with the – button so it stays out of your way.
 
 The extension looks for games in the list that still have a **Review** button and skips games that are already reviewed. It opens each one's Review page in turn, waits until Chess.com has finished the review, and moves on to the next game after a short pause. When a page of the list has no unreviewed games left, it goes on to the next page. It only opens the Review links Chess.com already shows you, so it's the same as doing it by hand.
 
-If Chess.com doesn't start a review, for example because a free account has used up its daily reviews, the run stops and tells you, instead of counting games that weren't reviewed. It also stops if a review takes more than two minutes.
+If Chess.com shows its "Daily Limit Reached" message, or doesn't start a review at all, the run stops and tells you, instead of counting games that weren't reviewed. It also stops if a review takes more than two minutes.
 
 ## How to get it
 
-The extension will be on the Chrome Web Store soon. Until then, you can build it yourself (see below).
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/free-game-review-for-ches/hjocggebfelmhcbeljohbgceenfoapin), or build it yourself (see below).
 
 ## Privacy
 
@@ -98,7 +98,7 @@ The extension is written in TypeScript, in `src/`:
 - `content.ts`: the panel on Chess.com pages
 - `chess-com-game.ts`: loads a game's moves from Chess.com
 - `background.ts`, `offscreen.ts`: run Stockfish in the background
-- `review.ts`, `accuracy.ts`, `classify.ts`, `explain.ts`, `tcn.ts`: turn Stockfish's scores into the review
+- `review.ts`, `accuracy.ts`, `classify.ts`, `describe.ts`, `tcn.ts`: turn Stockfish's scores into the review
 - `review-panel.ts`, `board.ts`, `board-geometry.ts`: the review panel and its board
 
 To build it yourself you need [Node.js](https://nodejs.org/) 22.18 or newer:

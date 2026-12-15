@@ -8,9 +8,13 @@ test('finds the game on game pages and review pages', () => {
   assert.deepEqual(gameOnPage('/game/live/188697531002'), { kind: 'live', id: '188697531002' });
   assert.deepEqual(gameOnPage('/game/daily/123'), { kind: 'daily', id: '123' });
   assert.deepEqual(gameOnPage('/analysis/game/live/456'), { kind: 'live', id: '456' });
+  assert.deepEqual(gameOnPage('/game/188960647978'), { kind: 'live', id: '188960647978' });
+  assert.equal(gameOnPage('/game/computer/2979686052'), null);
   assert.equal(gameOnPage('/games/archive'), null);
   assert.equal(gameOnPage('/play/online'), null);
   assert.equal(gameOnPage('/analysis/game/computer/1'), null);
+  assert.equal(gameOnPage('/analysis/game/live/810b3fa8-f2e0-11f1-ac27-aeef6201000f'), null);
+  assert.deepEqual(gameOnPage('/game/live/456/'), { kind: 'live', id: '456' });
 });
 
 test('accepts a finished standard game', () => {

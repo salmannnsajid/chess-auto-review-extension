@@ -21,20 +21,20 @@ Paste everything between the lines into the Description field. The store shows i
 Review your Chess.com games for free with Stockfish, or let the extension run Chess.com's own Game Review on up to 10 games for you.
 
 FREE STOCKFISH REVIEW
-1. Open any finished game on Chess.com.
+1. Finish a game (the panel appears by itself when it ends), or open any finished game on Chess.com.
 2. Press Review with Stockfish.
 3. A review window opens with:
 • Accuracy for both players
 • Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss and Blunder counts
-• Every move with its label. Click a move to see why, in plain words.
-• A board for stepping through the game, with an arrow for the better move
+• Every move with its label. Click a move to see Stockfish's best move and its line, and play the line out on the board.
+• A board for stepping through the game, with an arrow for the better move and an eval bar
 
 Stockfish runs in your browser. Results can differ from Chess.com's Game Review.
 
 BATCH REVIEW (NEEDS PREMIUM)
 1. Open your games list, or another player's.
 2. Enter how many games to review (1 to 10) and press Start reviewing.
-3. It opens Chess.com's Game Review for each unreviewed game, one after another. If Chess.com doesn't start a review, for example because your daily reviews are used up, it stops and tells you.
+3. It opens Chess.com's Game Review for each unreviewed game, one after another. If Chess.com shows its daily limit message, or doesn't start a review, it stops and tells you.
 
 PRIVACY
 • Collects no data and sends nothing anywhere
@@ -59,7 +59,7 @@ Open source: https://github.com/salmannnsajid/chess-auto-review-extension
 Reviews Chess.com games: reviews a finished game with Stockfish in the browser, or opens Chess.com's built-in Game Review for up to 10 unreviewed games at a time.
 
 **Host permission justification (www.chess.com):**
-Chess.com changes pages without reloading them, so the script has to be on every chess.com page to notice when the user opens a games list. It shows its panel only on games lists and on the pages of finished games, and does nothing on any other page.
+Chess.com changes pages without reloading them, so the script has to be on every chess.com page to notice when the user opens a games list. It shows its panel only on games lists, on the pages of finished games and when Chess.com's game-over popup appears, and does nothing on any other page.
 
 **Offscreen permission justification:**
 Runs the Stockfish chess engine (bundled with the extension) in a web worker inside an offscreen document, so a finished game can be analysed when the user asks for a Stockfish review.

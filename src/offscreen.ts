@@ -1,9 +1,10 @@
 import type { EngineScore } from './accuracy.ts';
 import { REVIEW_PORT_NAME, type ReviewRequest, type ReviewUpdate } from './messages.ts';
-import { playGame, summariseGame, type PlayedGame, type PositionEvaluation } from './review.ts';
+import { playGame, positionsToRecheck, summariseGame, type PlayedGame, type PositionEvaluation } from './review.ts';
 
 const ENGINE_URL = 'stockfish/stockfish-19-lite-single.js';
 const SEARCH_DEPTH = 14;
+const RECHECK_DEPTH = 16;
 const SCORE_PATTERN = / score (cp|mate) (-?\d+)/;
 const LINE_NUMBER_PATTERN = / multipv (\d+)/;
 const PRINCIPAL_LINE_PATTERN = / pv (.+)$/;
@@ -29,11 +30,11 @@ function createEngine() {
       worker.postMessage(`setoption name MultiPV value ${LINES_TO_COMPARE}`);
       await send('isready', (line) => line === 'readyok');
     },
-    async evaluate(fen: string): Promise<PositionEvaluation> {
+    async evaluate(fen: string, depth: number): Promise<PositionEvaluation> {
       const scores: (EngineScore | null)[] = [null, null];
       let line: string[] = [];
       worker.postMessage(`position fen ${fen}`);
-      const bestMoveOutput = await send(`go depth ${SEARCH_DEPTH}`, (output) => {
+      const bestMoveOutput = await send(`go depth ${depth}`, (output) => {
         const match = output.startsWith('info') ? SCORE_PATTERN.exec(output) : null;
         const lineIndex = Number(LINE_NUMBER_PATTERN.exec(output)?.[1] ?? 1) - 1;
         if (match) scores[lineIndex] = { kind: match[1] === 'mate' ? 'mate' : 'cp', value: Number(match[2]) };
@@ -66,8 +67,14 @@ async function runReview(port: chrome.runtime.Port, request: ReviewRequest, isCa
     const evaluations: PositionEvaluation[] = [];
     for (const fen of game.fens) {
       if (isCancelled()) return;
-      evaluations.push(await engine.evaluate(fen));
+      evaluations.push(await engine.evaluate(fen, SEARCH_DEPTH));
       send({ type: 'progress', done: evaluations.length, total: game.fens.length });
+    }
+    const recheck = positionsToRecheck(game, evaluations);
+    for (const [index, position] of recheck.entries()) {
+      if (isCancelled()) return;
+      evaluations[position] = await engine.evaluate(game.fens[position], RECHECK_DEPTH);
+      send({ type: 'progress', done: game.fens.length + index + 1, total: game.fens.length + recheck.length });
     }
     send({ type: 'done', review: summariseGame(game, evaluations, request.whiteName, request.blackName) });
   } finally {

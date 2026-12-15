@@ -1,9 +1,9 @@
 import { Chess, type Move } from 'chess.js';
 import { gameAccuracy, sideToMoveCentipawns, whiteCentipawns, winPercent, type EngineScore } from './accuracy.ts';
-import { classifyMove, isSacrifice } from './classify.ts';
-import { explainMove, pieceValue, previewLine } from './explain.ts';
+import { classifyMove, sacrificedPiece } from './classify.ts';
+import { capitalise, describeChoice } from './describe.ts';
 import { MOVE_LABELS, type MoveLabel } from './labels.ts';
-import type { PlayerSummary, ReviewedMove, StockfishReview } from './messages.ts';
+import type { LineMove, PlayerSummary, ReviewedMove, StockfishReview } from './messages.ts';
 import { decodeTcn } from './tcn.ts';
 
 export interface PositionEvaluation {
@@ -18,10 +18,11 @@ export interface PlayedGame {
   moves: Move[];
 }
 
+const RECHECK_MAX_DROP = 10;
+
 const isWhiteToMove = (fen: string) => fen.split(' ')[1] === 'w';
 const moveNumberOf = (fen: string) => Number(fen.split(' ')[5]);
 const winForSideToMove = (score: EngineScore) => winPercent(sideToMoveCentipawns(score));
-const mateForSideToMove = (score: EngineScore) => (score.kind === 'mate' && score.value > 0 ? score.value : null);
 
 export function playGame(moveList: string, startFen?: string): PlayedGame {
   const chess = new Chess(startFen);
@@ -34,9 +35,38 @@ export function playGame(moveList: string, startFen?: string): PlayedGame {
   return { fens, moves };
 }
 
-function playUciMove(fen: string, uciMove: string) {
+const playUci = (chess: Chess, uciMove: string) => chess.move({ from: uciMove.slice(0, 2), to: uciMove.slice(2, 4), promotion: uciMove[4] });
+
+export function formatScore(score: EngineScore, fen: string): string {
+  const whiteToMove = isWhiteToMove(fen);
+  if (score.kind === 'mate') {
+    if (score.value === 0) return 'Checkmate';
+    const whiteMates = score.value > 0 === whiteToMove;
+    return `#${whiteMates ? '' : '-'}${Math.abs(score.value)}`;
+  }
+  const pawns = (whiteToMove ? score.value : -score.value) / 100;
+  return `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`;
+}
+
+function playLine(fen: string, uciMoves: string[]): LineMove[] {
   const chess = new Chess(fen);
-  return chess.move({ from: uciMove.slice(0, 2), to: uciMove.slice(2, 4), promotion: uciMove[4] });
+  return uciMoves.map((uciMove) => {
+    const move = playUci(chess, uciMove);
+    return { san: move.san, played: { from: move.from, to: move.to }, fenAfter: move.after };
+  });
+}
+
+export function positionsToRecheck(game: PlayedGame, evaluations: PositionEvaluation[]): number[] {
+  const positions = new Set<number>();
+  game.moves.forEach((move, ply) => {
+    const drop = winForSideToMove(evaluations[ply].score) - (100 - winForSideToMove(evaluations[ply + 1].score));
+    const nearBest = evaluations[ply].bestMove !== move.lan && drop < RECHECK_MAX_DROP;
+    if (nearBest && sacrificedPiece(game.fens[ply], game.fens[ply + 1], move)) {
+      positions.add(ply);
+      positions.add(ply + 1);
+    }
+  });
+  return [...positions];
 }
 
 function emptyCounts(): Record<MoveLabel, number> {
@@ -52,38 +82,24 @@ export function summariseGame(game: PlayedGame, evaluations: PositionEvaluation[
 
   const moves = game.moves.map((move, ply): ReviewedMove => {
     const fenBefore = game.fens[ply];
+    const fenAfter = game.fens[ply + 1];
     const evaluation = evaluations[ply];
+    const evaluationAfter = evaluations[ply + 1];
+    const best = evaluation.bestMove ? playUci(new Chess(fenBefore), evaluation.bestMove) : null;
+    const playedBest = best?.san === move.san;
     const winBefore = winForSideToMove(evaluation.score);
-    const winAfter = 100 - winForSideToMove(evaluations[ply + 1].score);
+    const winAfter = 100 - winForSideToMove(evaluationAfter.score);
     drops.push(Math.max(0, winBefore - winAfter));
-    const best = evaluation.bestMove ? playUciMove(fenBefore, evaluation.bestMove) : null;
     const previousMove = game.moves[ply - 1];
-    const sacrifice = isSacrifice(game.fens[ply + 1], move);
-    const replyLine = previewLine(game.fens[ply + 1], evaluations[ply + 1].line, move.color);
-    const materialLost = -((replyLine?.materialChange ?? 0) + (move.captured ? pieceValue(move.captured) : 0));
     const label = classifyMove({
-      playedBest: best?.san === move.san,
+      playedBest,
       winBefore,
       winAfter,
       secondBestWin: evaluation.secondScore ? winForSideToMove(evaluation.secondScore) : null,
       opponentDrop: ply > 0 ? drops[ply - 1] : null,
-      isSacrifice: sacrifice,
+      isSacrifice: sacrificedPiece(fenBefore, fenAfter, move) !== null,
       isRecapture: Boolean(move.captured && previousMove?.captured && previousMove.to === move.to),
       givesMate: move.san.endsWith('#'),
-      materialLost,
-    });
-
-    const explanation = explainMove({
-      played: move,
-      label,
-      best,
-      winBefore,
-      winAfter,
-      mateForMover: mateForSideToMove(evaluation.score),
-      mateAgainstMover: mateForSideToMove(evaluations[ply + 1].score),
-      bestLine: previewLine(fenBefore, evaluation.line, move.color),
-      replyLine,
-      sacrificedPiece: sacrifice ? (move.promotion ?? move.piece) : null,
     });
 
     const isWhiteMove = move.color === 'w';
@@ -93,12 +109,22 @@ export function summariseGame(game: PlayedGame, evaluations: PositionEvaluation[
       isWhiteMove,
       san: move.san,
       label,
-      explanation,
-      fenAfter: game.fens[ply + 1],
+      evalAfter: formatScore(evaluationAfter.score, fenAfter),
+      whiteWinAfter: whiteWinPercents[ply + 1],
+      bestMove: best && !playedBest ? capitalise(describeChoice(best)) : null,
+      line: playLine(fenAfter, evaluationAfter.line),
+      fenAfter,
       played: { from: move.from, to: move.to },
-      better: best && best.san !== move.san ? { from: best.from, to: best.to } : null,
+      better: best && !playedBest ? { from: best.from, to: best.to } : null,
     };
   });
 
-  return { startFen: game.fens[0], white, black, moves };
+  return {
+    startFen: game.fens[0],
+    startEval: formatScore(evaluations[0].score, game.fens[0]),
+    startWhiteWin: whiteWinPercents[0],
+    white,
+    black,
+    moves,
+  };
 }

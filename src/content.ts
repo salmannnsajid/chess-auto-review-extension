@@ -23,10 +23,16 @@ import { openReviewPanel } from './review-panel.ts';
   const REVIEW_TIMEOUT_MS = 120000;
   const GAME_LIST_TIMEOUT_MS = 20000;
   const PAUSE_BETWEEN_GAMES_MS = 2000;
+  const DAILY_LIMIT_CHECK_MS = 1500;
+  const GAME_OVER_ATTEMPTS = 6;
+  const GAME_OVER_RETRY_MS = 2000;
   const LOADER_SELECTOR = '.loading-chart-component.game-arc-loader';
+  const DAILY_LIMIT_SELECTOR = 'dialog.modal-hero-rotation-component[open]';
   const GAME_CELL_SELECTOR = '.game-history-games-accuracy-cell';
   const REVIEW_LINK_SELECTOR = `${GAME_CELL_SELECTOR} a.game-accuracy-review-button[href]`;
   const GAME_LINK_SELECTOR = 'a[href*="/game/"]:not(.game-accuracy-review-button)';
+  const GAME_OVER_SELECTOR = '.game-over-modal-shell-container';
+  const GAME_OVER_LINK_SELECTOR = `${GAME_OVER_SELECTOR} a[href*="/game/"]`;
 
   const PANEL_STYLES = `
     .car-panel { position: fixed; right: 16px; bottom: 16px; z-index: 10000; width: 260px; overflow: hidden;
@@ -62,6 +68,8 @@ import { openReviewPanel } from './review-panel.ts';
   const REVIEW_NOT_STARTED_MESSAGE =
     "Stopped. Chess.com didn't start this review, so your daily review limit may be used up. No Premium? Open a finished game and press Review with Stockfish.";
   const REVIEW_TIMED_OUT_MESSAGE = 'Stopped. Chess.com took too long to finish this review.';
+  const DAILY_LIMIT_MESSAGE =
+    "Stopped. You've reached Chess.com's daily Game Review limit. No Premium? Open a finished game and press Review with Stockfish.";
   const STOCKFISH_IDLE_MESSAGE = 'No Premium? Review this game with Stockfish, right here in your browser.';
   const GAME_NOUN = 'game reviewed';
   const GAMES_NOUN = 'games reviewed';
@@ -312,10 +320,15 @@ import { openReviewPanel } from './review-panel.ts';
     panel?.showRunning('Reviewing this game…', startState);
     const started = await waitFor(() => document.querySelector(LOADER_SELECTOR), REVIEW_START_TIMEOUT_MS);
     const finished = started && (await waitFor(() => !document.querySelector(LOADER_SELECTOR), REVIEW_TIMEOUT_MS));
+    const limitReached = finished && (await waitFor(() => document.querySelector(DAILY_LIMIT_SELECTOR), DAILY_LIMIT_CHECK_MS));
     const state = loadState();
     if (!state) return;
     if (!finished) {
       finish(started ? REVIEW_TIMED_OUT_MESSAGE : REVIEW_NOT_STARTED_MESSAGE, state.reviewed);
+      return;
+    }
+    if (limitReached) {
+      finish(DAILY_LIMIT_MESSAGE, state.reviewed);
       return;
     }
     const reviewedState = { ...state, reviewed: state.reviewed + 1 };
@@ -378,13 +391,19 @@ import { openReviewPanel } from './review-panel.ts';
     port.postMessage(game);
   }
 
-  async function offerStockfishWhenFinished(address: GameAddress) {
+  async function offerStockfishWhenFinished(address: GameAddress, attempts = 1) {
     const pathname = location.pathname;
-    const game = await loadFinishedGame(address);
-    if (!game || panel || location.pathname !== pathname) return;
-    stockfishGame = game;
-    panel = createPanel();
-    panel.showStockfishOffer(STOCKFISH_IDLE_MESSAGE);
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      const game = await loadFinishedGame(address);
+      if (panel || location.pathname !== pathname) return;
+      if (game) {
+        stockfishGame = game;
+        panel = createPanel();
+        panel.showStockfishOffer(STOCKFISH_IDLE_MESSAGE);
+        return;
+      }
+      if (attempt < attempts) await sleep(GAME_OVER_RETRY_MS);
+    }
   }
 
   function createIdlePanel() {
@@ -407,6 +426,17 @@ import { openReviewPanel } from './review-panel.ts';
     }
     const address = gameOnPage(location.pathname);
     if (address) offerStockfishWhenFinished(address);
+  }
+
+  let gameOverId: string | null = null;
+
+  function offerStockfishOnGameOver() {
+    if (panel || !document.querySelector(GAME_OVER_SELECTOR)) return;
+    const link = document.querySelector<HTMLAnchorElement>(GAME_OVER_LINK_SELECTOR);
+    const address = gameOnPage(link ? link.pathname : location.pathname);
+    if (!address || address.id === gameOverId) return;
+    gameOverId = address.id;
+    offerStockfishWhenFinished(address, GAME_OVER_ATTEMPTS);
   }
 
   function handleNavigation() {
@@ -433,4 +463,5 @@ import { openReviewPanel } from './review-panel.ts';
     showPanelForPage();
   }
   navigation.addEventListener('currententrychange', handleNavigation);
+  new MutationObserver(offerStockfishOnGameOver).observe(document.body, { childList: true, subtree: true });
 })();

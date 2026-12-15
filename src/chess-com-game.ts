@@ -5,7 +5,7 @@ export interface GameAddress {
   id: string;
 }
 
-const GAME_PAGE_PATTERN = /^\/(?:analysis\/)?game\/(live|daily)\/(\d+)/;
+const GAME_PAGE_PATTERN = /^\/(?:analysis\/)?game\/(?:(live|daily)\/)?(\d+)(?:\/|$)/;
 const UNFINISHED_RESULT = '*';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
