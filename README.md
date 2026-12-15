@@ -98,6 +98,7 @@ The extension is written in TypeScript, in `src/`:
 - `content.ts`: the panel on Chess.com pages
 - `chess-com-game.ts`: loads a game's moves from Chess.com
 - `background.ts`, `offscreen.ts`: run Stockfish in the background
+- `background-firefox.ts`: runs Stockfish in Firefox's background page, which needs no offscreen document
 - `review.ts`, `accuracy.ts`, `classify.ts`, `describe.ts`, `tcn.ts`: turn Stockfish's scores into the review
 - `review-panel.ts`, `board.ts`, `board-geometry.ts`: the review panel and its board
 
@@ -110,6 +111,14 @@ npm test
 ```
 
 Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the `extension` folder. You need Chrome 116 or newer, or another Chromium browser such as Edge or Brave.
+
+To build it for Firefox instead:
+
+```sh
+npm run build:firefox
+```
+
+Then open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and pick `extension-firefox/manifest.json`. You need Firefox 140 or newer.
 
 ## Note
 

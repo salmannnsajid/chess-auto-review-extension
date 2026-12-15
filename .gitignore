@@ -8,3 +8,4 @@ extension/background.js
 extension/offscreen.js
 extension/stockfish/
 extension/licenses/
+extension-firefox/
