@@ -54,6 +54,14 @@ npm test
 
 Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension` folder. Works in Chrome 116 or newer and other Chromium browsers such as Edge and Brave.
 
+To build it for Firefox instead:
+
+```sh
+npm run build:firefox
+```
+
+Then open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and pick `extension-firefox/manifest.json`. You need Firefox 140 or newer.
+
 ## Note
 
 This extension is not made by Chess.com and is not connected to them. If Chess.com changes its website, it may stop working until it's updated.

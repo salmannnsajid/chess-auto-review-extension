@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Free Game Review for Chess.com",
+  "version": "1.6.0",
+  "description": "Review any finished Chess.com game with Stockfish for free. With Premium, run Chess.com's Game Review on up to 10 games at once.",
+  "homepage_url": "https://github.com/salmannnsajid/chess-auto-review-extension",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "free-game-review@salmannnsajid.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
