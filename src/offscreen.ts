@@ -1,10 +1,12 @@
 import type { EngineScore } from './accuracy.ts';
-import { REVIEW_PORT_NAME, type ReviewRequest, type ReviewUpdate } from './messages.ts';
+import { PATTERNS_PORT_NAME, REVIEW_PORT_NAME, type PatternRequest, type PatternUpdate, type ReviewRequest, type ReviewUpdate, type ScanGame } from './messages.ts';
+import { findBlunders, positionsToConfirm, summarisePatterns, type GameFindings } from './patterns.ts';
 import { playGame, positionsToRecheck, summariseGame, type PlayedGame, type PositionEvaluation } from './review.ts';
 
 const ENGINE_URL = 'stockfish/stockfish-19-lite-single.js';
 const SEARCH_DEPTH = 14;
 const RECHECK_DEPTH = 16;
+const SCAN_DEPTH = 12;
 const SCORE_PATTERN = / score (cp|mate) (-?\d+)/;
 const LINE_NUMBER_PATTERN = / multipv (\d+)/;
 const PRINCIPAL_LINE_PATTERN = / pv (.+)$/;
@@ -82,15 +84,59 @@ async function runReview(port: chrome.runtime.Port, request: ReviewRequest, isCa
   }
 }
 
-chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== REVIEW_PORT_NAME) return;
+function playableGame({ moveList, startFen }: ScanGame): PlayedGame | null {
+  try {
+    return playGame(moveList, startFen);
+  } catch {
+    return null;
+  }
+}
+
+async function runScan(port: chrome.runtime.Port, request: PatternRequest, isCancelled: () => boolean) {
+  const send = (update: PatternUpdate) => port.postMessage(update);
+  const engine = createEngine();
+  try {
+    await engine.start();
+    const findings: GameFindings[] = [];
+    for (const [index, scanGame] of request.games.entries()) {
+      const game = playableGame(scanGame);
+      if (game) {
+        const evaluations: PositionEvaluation[] = [];
+        for (const fen of game.fens) {
+          if (isCancelled()) return;
+          send({ type: 'position', game: index, fen });
+          evaluations.push(await engine.evaluate(fen, SCAN_DEPTH));
+        }
+        for (const position of new Set(positionsToConfirm(game, evaluations, scanGame.playerIsWhite))) {
+          if (isCancelled()) return;
+          send({ type: 'position', game: index, fen: game.fens[position] });
+          evaluations[position] = await engine.evaluate(game.fens[position], RECHECK_DEPTH);
+        }
+        const gameFindings = findBlunders(game, evaluations, scanGame);
+        findings.push(gameFindings);
+        for (const blunder of gameFindings.blunders) send({ type: 'blunder', game: index, blunder });
+      }
+      send({ type: 'progress', done: index + 1, total: request.games.length });
+    }
+    send({ type: 'done', report: summarisePatterns(findings) });
+  } finally {
+    engine.stop();
+  }
+}
+
+function serve<Request>(port: chrome.runtime.Port, run: (port: chrome.runtime.Port, request: Request, isCancelled: () => boolean) => Promise<void>) {
   let cancelled = false;
   port.onDisconnect.addListener(() => {
     cancelled = true;
   });
-  port.onMessage.addListener((request: ReviewRequest) => {
-    runReview(port, request, () => cancelled).catch(() => {
+  port.onMessage.addListener((request: Request) => {
+    run(port, request, () => cancelled).catch(() => {
       if (!cancelled) port.postMessage({ type: 'error', message: 'Stockfish stopped unexpectedly.' } satisfies ReviewUpdate);
     });
   });
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === REVIEW_PORT_NAME) serve(port, runReview);
+  else if (port.name === PATTERNS_PORT_NAME) serve(port, runScan);
 });

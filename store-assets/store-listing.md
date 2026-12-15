@@ -6,7 +6,7 @@ Free Game Review for Chess.com
 
 ## Summary (max 132 characters)
 
-Review any finished Chess.com game with Stockfish for free. With Premium, run Chess.com's Game Review on up to 10 games at once.
+Review Chess.com games with Stockfish for free, and find the blunders you keep making. With Premium, batch-run Game Review.
 
 ## Category
 
@@ -30,6 +30,18 @@ FREE STOCKFISH REVIEW
 • A board for stepping through the game, with an arrow for the better move and an eval bar
 
 Stockfish runs in your browser. Results can differ from Chess.com's Game Review.
+
+FIND YOUR RECURRING BLUNDERS (FREE)
+1. Open your games list, or another player's, and press Find recurring blunders.
+2. Pick a game mode and how many recent games to analyse (10 to 50). It tells you how long that takes, about 6 minutes for 30 games.
+3. Stockfish analyses every game in your browser and shows:
+• Your #1 focus, with tips from your own games
+• When you blunder: opening, middlegame or endgame
+• How many blunders you made in time trouble
+• How often you leave pieces hanging, and which ones
+• How often you punish your opponents' blunders
+• Every blunder, replayed on a board, with why it was a blunder and the better move
+• The openings you played
 
 BATCH REVIEW (NEEDS PREMIUM)
 1. Open your games list, or another player's.
@@ -56,7 +68,7 @@ Open source: https://github.com/salmannnsajid/chess-auto-review-extension
 ## Privacy practices tab
 
 **Single purpose:**
-Reviews Chess.com games: reviews a finished game with Stockfish in the browser, or opens Chess.com's built-in Game Review for up to 10 unreviewed games at a time.
+Reviews Chess.com games: reviews a finished game with Stockfish in the browser, finds recurring blunders across a player's recent games with Stockfish, or opens Chess.com's built-in Game Review for up to 10 unreviewed games at a time.
 
 **Host permission justification (www.chess.com):**
 Chess.com changes pages without reloading them, so the script has to be on every chess.com page to notice when the user opens a games list. It shows its panel only on games lists, on the pages of finished games and when Chess.com's game-over popup appears, and does nothing on any other page.
@@ -72,7 +84,7 @@ Tick all three certifications: no selling of data, no use unrelated to the singl
 
 **Privacy policy URL:** if the store asks for one, publish this text somewhere public, such as a GitHub page or gist, and paste its link:
 
-> Free Game Review for Chess.com collects no personal or user data and shares nothing with anyone. When you open a game, it reads that game's moves from Chess.com to check the game is over, and when you ask for a Stockfish review it analyses them in your browser. The only things it stores, in your browser's local storage on chess.com, are the progress of the current review run and whether its panel is minimised.
+> Free Game Review for Chess.com collects no personal or user data and shares nothing with anyone. When you open a game, it reads that game's moves from Chess.com to check the game is over, and when you ask for a Stockfish review it analyses them in your browser. When you ask it to find recurring blunders, it loads that player's recent public games from Chess.com's public API and analyses them in your browser. The only things it stores, in your browser's local storage on chess.com, are the progress of the current review run, whether its panel is minimised, and the last player name you searched for recurring blunders.
 
 ## Images
 

@@ -22,7 +22,7 @@ const RECHECK_MAX_DROP = 10;
 
 const isWhiteToMove = (fen: string) => fen.split(' ')[1] === 'w';
 const moveNumberOf = (fen: string) => Number(fen.split(' ')[5]);
-const winForSideToMove = (score: EngineScore) => winPercent(sideToMoveCentipawns(score));
+export const winForSideToMove = (score: EngineScore) => winPercent(sideToMoveCentipawns(score));
 
 export function playGame(moveList: string, startFen?: string): PlayedGame {
   const chess = new Chess(startFen);

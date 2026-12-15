@@ -1,7 +1,9 @@
 import type { MoveLabel } from './labels.ts';
+import type { Blunder, PatternReport } from './patterns.ts';
 
 export const OPEN_ENGINE_MESSAGE = 'chessAutoReview.openEngine';
 export const REVIEW_PORT_NAME = 'chessAutoReview.stockfishReview';
+export const PATTERNS_PORT_NAME = 'chessAutoReview.recurringBlunders';
 
 export interface ReviewRequest {
   moveList: string;
@@ -53,4 +55,29 @@ export interface StockfishReview {
 export type ReviewUpdate =
   | { type: 'progress'; done: number; total: number }
   | { type: 'done'; review: StockfishReview }
+  | { type: 'error'; message: string };
+
+export type GameResult = 'win' | 'draw' | 'loss';
+
+export interface ScanGame {
+  moveList: string;
+  startFen?: string;
+  playerIsWhite: boolean;
+  opening: string | null;
+  clocks: number[];
+  startingSeconds: number | null;
+  result: GameResult;
+  opponent: string;
+  url: string | null;
+}
+
+export interface PatternRequest {
+  games: ScanGame[];
+}
+
+export type PatternUpdate =
+  | { type: 'position'; game: number; fen: string }
+  | { type: 'blunder'; game: number; blunder: Blunder }
+  | { type: 'progress'; done: number; total: number }
+  | { type: 'done'; report: PatternReport }
   | { type: 'error'; message: string };

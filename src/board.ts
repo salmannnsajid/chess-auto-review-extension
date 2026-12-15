@@ -38,6 +38,7 @@ const PIECE_IMAGES: Record<string, string> = {
 };
 
 export const kingImage = (color: 'white' | 'black') => (color === 'white' ? whiteKing : blackKing);
+export const pieceImage = (piece: string): string | undefined => PIECE_IMAGES[piece];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SLIDE_MS = 180;

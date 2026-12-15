@@ -1,6 +1,6 @@
 import type { Move, PieceSymbol } from 'chess.js';
 
-const PIECE_NAMES: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+export const PIECE_NAMES: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
 const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
