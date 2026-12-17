@@ -1,4 +1,4 @@
-# Free Game Review for Chess.com
+# Free Game Review & Blunder Finder for Chess.com
 
 A Chrome extension that reviews your Chess.com games with Stockfish, right in your browser.
 

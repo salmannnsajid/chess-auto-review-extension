@@ -2,7 +2,7 @@
 
 ## Name
 
-Free Game Review for Chess.com
+Free Game Review & Blunder Finder for Chess.com
 
 ## Summary (max 132 characters)
 
@@ -84,7 +84,7 @@ Tick all three certifications: no selling of data, no use unrelated to the singl
 
 **Privacy policy URL:** if the store asks for one, publish this text somewhere public, such as a GitHub page or gist, and paste its link:
 
-> Free Game Review for Chess.com collects no personal or user data and shares nothing with anyone. When you open a game, it reads that game's moves from Chess.com to check the game is over, and when you ask for a Stockfish review it analyses them in your browser. When you ask it to find recurring blunders, it loads that player's recent public games from Chess.com's public API and analyses them in your browser. The only things it stores, in your browser's local storage on chess.com, are the progress of the current review run, whether its panel is minimised, and the last player name you searched for recurring blunders.
+> Free Game Review & Blunder Finder for Chess.com collects no personal or user data and shares nothing with anyone. When you open a game, it reads that game's moves from Chess.com to check the game is over, and when you ask for a Stockfish review it analyses them in your browser. When you ask it to find recurring blunders, it loads that player's recent public games from Chess.com's public API and analyses them in your browser. The only things it stores, in your browser's local storage on chess.com, are the progress of the current review run, whether its panel is minimised, and the last player name you searched for recurring blunders.
 
 ## Images
 
