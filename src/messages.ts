@@ -69,6 +69,7 @@ export interface ScanGame {
   result: GameResult;
   opponent: string;
   url: string | null;
+  playedAt: number | null;
 }
 
 export interface PatternRequest {

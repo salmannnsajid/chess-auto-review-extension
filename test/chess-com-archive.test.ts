@@ -11,6 +11,7 @@ const apiGame = (overrides: Record<string, unknown> = {}) => ({
   eco: 'https://www.chess.com/openings/Kings-Pawn-Opening-1...e5',
   pgn: '1. e4 {[%clk 0:02:59]} 1... e5 {[%clk 0:02:58]} 1-0',
   url: 'https://www.chess.com/game/live/123',
+  end_time: 1765000000,
   white: { username: 'Alice', result: 'win' },
   black: { username: 'Bob', result: 'resigned' },
   ...overrides,
@@ -42,6 +43,7 @@ test("reads an API game from the player's side", () => {
     result: 'loss',
     opponent: 'Alice',
     url: 'https://www.chess.com/game/live/123',
+    playedAt: 1765000000000,
   });
   assert.equal(parseArchiveGame(apiGame(), 'ALICE', 'blitz')?.playerIsWhite, true);
 });
@@ -52,6 +54,11 @@ test("reads the player's result and drops links that are not Chess.com games", (
   assert.equal(parseArchiveGame(apiGame({ black: { username: 'Bob', result: 'timeout' } }), 'bob', 'all')?.result, 'loss');
   assert.equal(parseArchiveGame(apiGame({ url: 'javascript:alert(1)' }), 'bob', 'all')?.url, null);
   assert.equal(parseArchiveGame(apiGame({ url: 'https://evil.example/game/1' }), 'bob', 'all')?.url, null);
+});
+
+test('leaves the date out when Chess.com gives no end time', () => {
+  assert.equal(parseArchiveGame(apiGame({ end_time: undefined }), 'bob', 'all')?.playedAt, null);
+  assert.equal(parseArchiveGame(apiGame({ end_time: '1765000000' }), 'bob', 'all')?.playedAt, null);
 });
 
 test('skips games of another time control, another player, other variants or without moves', () => {
@@ -83,6 +90,18 @@ test('loads the most recent games first, across months, up to the count', async 
     ['mC0K', 'mC9I', 'lB0K'],
   );
   assert.ok(!requested.includes(`${root}/games/2026/10`));
+});
+
+test('searches only the 12 most recent months the player played', async () => {
+  const root = 'https://api.chess.com/pub/player/bob';
+  const months = Array.from({ length: 13 }, (_, index) => `${root}/games/2025/${String(index + 1).padStart(2, '0')}`);
+  const requested = serve({
+    [`${root}/games/archives`]: { archives: months },
+    [months[0]]: { games: [apiGame({ time_class: 'daily' })] },
+  });
+  assert.deepEqual(await loadRecentGames('Bob', 'daily', 10), []);
+  assert.ok(!requested.includes(months[0]));
+  assert.ok(requested.includes(months[1]));
 });
 
 test('returns null for an unknown player and throws when Chess.com fails', async () => {

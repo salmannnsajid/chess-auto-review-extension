@@ -6,6 +6,7 @@ export type TimeClass = (typeof TIME_CLASSES)[number];
 export type TimeClassChoice = TimeClass | 'all';
 
 const API_ROOT = 'https://api.chess.com/pub/player';
+export const MONTHS_SEARCHED = 12;
 const STANDARD_RULES = 'chess';
 const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,25}$/;
 const GAME_URL_PREFIX = 'https://www.chess.com/game/';
@@ -43,6 +44,7 @@ export function parseArchiveGame(data: unknown, username: string, timeClass: Tim
     result: gameResult(text(playerSide.result)),
     opponent: text(opponent.username) ?? 'Opponent',
     url: url?.startsWith(GAME_URL_PREFIX) ? url : null,
+    playedAt: typeof data.end_time === 'number' ? data.end_time * 1000 : null,
   };
 }
 
@@ -57,7 +59,7 @@ export async function loadRecentGames(username: string, timeClass: TimeClassChoi
   const playerUrl = `${API_ROOT}/${encodeURIComponent(username.toLowerCase())}`;
   const archives = await fetchJson(`${playerUrl}/games/archives`);
   if (!isRecord(archives) || !Array.isArray(archives.archives)) return null;
-  const months = archives.archives.filter((url): url is string => typeof url === 'string' && url.startsWith(`${playerUrl}/games/`)).reverse();
+  const months = archives.archives.filter((url): url is string => typeof url === 'string' && url.startsWith(`${playerUrl}/games/`)).reverse().slice(0, MONTHS_SEARCHED);
 
   const games: ScanGame[] = [];
   for (const month of months) {

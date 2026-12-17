@@ -39,6 +39,7 @@ const scanGame = (overrides: Partial<ScanGame>): ScanGame => ({
   result: 'loss',
   opponent: 'Alice',
   url: 'https://www.chess.com/game/live/1',
+  playedAt: 1765000000000,
   ...overrides,
 });
 
@@ -65,6 +66,7 @@ const findings = (overrides: Partial<GameFindings>): GameFindings => ({
   result: 'win',
   opponent: 'Bob',
   url: null,
+  playedAt: null,
   blunders: [],
   mistakes: 0,
   opponentBlunders: 0,
@@ -132,6 +134,7 @@ test("finds the player's blunders with their phase, clock, hanging piece, move a
   assert.equal(result.opening, 'Kings Pawn Opening');
   assert.equal(result.result, 'loss');
   assert.equal(result.opponent, 'Alice');
+  assert.equal(result.playedAt, 1765000000000);
 });
 
 test("re-checks only the positions around the player's blunders", () => {
@@ -188,16 +191,16 @@ test('adds up record, blunders by phase, clock and hanging piece', () => {
 
 test('lists every blunder, costliest first, with its game', () => {
   const summary = summarisePatterns([
-    findings({ opponent: 'Ann', url: 'https://www.chess.com/game/live/1', blunders: [blunder({ drop: 25, san: 'Qh5' }), blunder({ drop: 60, san: 'Rxe4' })] }),
+    findings({ opponent: 'Ann', url: 'https://www.chess.com/game/live/1', playedAt: 1765000000000, blunders: [blunder({ drop: 25, san: 'Qh5' }), blunder({ drop: 60, san: 'Rxe4' })] }),
     findings({ opponent: 'Ben', playerIsWhite: false, blunders: [blunder({ drop: 40, san: 'Bc5' }), blunder({ drop: 21, san: 'h6' })] }),
   ]);
   assert.deepEqual(
-    summary.blundersByCost.map(({ san, opponent, playerIsWhite, url }) => ({ san, opponent, playerIsWhite, url })),
+    summary.blundersByCost.map(({ san, opponent, playerIsWhite, url, playedAt }) => ({ san, opponent, playerIsWhite, url, playedAt })),
     [
-      { san: 'Rxe4', opponent: 'Ann', playerIsWhite: true, url: 'https://www.chess.com/game/live/1' },
-      { san: 'Bc5', opponent: 'Ben', playerIsWhite: false, url: null },
-      { san: 'Qh5', opponent: 'Ann', playerIsWhite: true, url: 'https://www.chess.com/game/live/1' },
-      { san: 'h6', opponent: 'Ben', playerIsWhite: false, url: null },
+      { san: 'Rxe4', opponent: 'Ann', playerIsWhite: true, url: 'https://www.chess.com/game/live/1', playedAt: 1765000000000 },
+      { san: 'Bc5', opponent: 'Ben', playerIsWhite: false, url: null, playedAt: null },
+      { san: 'Qh5', opponent: 'Ann', playerIsWhite: true, url: 'https://www.chess.com/game/live/1', playedAt: 1765000000000 },
+      { san: 'h6', opponent: 'Ben', playerIsWhite: false, url: null, playedAt: null },
     ],
   );
 });

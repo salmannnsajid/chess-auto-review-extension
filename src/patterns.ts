@@ -30,6 +30,7 @@ export interface GameFindings {
   result: GameResult;
   opponent: string;
   url: string | null;
+  playedAt: number | null;
   blunders: Blunder[];
   mistakes: number;
   opponentBlunders: number;
@@ -45,6 +46,7 @@ export interface CostlyBlunder extends Blunder {
   playerIsWhite: boolean;
   opponent: string;
   url: string | null;
+  playedAt: number | null;
 }
 
 export interface PatternReport {
@@ -154,6 +156,7 @@ export function findBlunders(game: PlayedGame, evaluations: PositionEvaluation[]
     result: scanGame.result,
     opponent: scanGame.opponent,
     url: scanGame.url,
+    playedAt: scanGame.playedAt,
     blunders,
     mistakes,
     opponentBlunders,
@@ -175,7 +178,7 @@ function openingsPlayed(findings: GameFindings[]): OpeningPlayed[] {
 function blundersByCost(findings: GameFindings[]): CostlyBlunder[] {
   return findings
     .flatMap((game) =>
-      game.blunders.map((blunder) => ({ ...blunder, playerIsWhite: game.playerIsWhite, opponent: game.opponent, url: game.url })),
+      game.blunders.map((blunder) => ({ ...blunder, playerIsWhite: game.playerIsWhite, opponent: game.opponent, url: game.url, playedAt: game.playedAt })),
     )
     .sort((first, second) => second.drop - first.drop);
 }

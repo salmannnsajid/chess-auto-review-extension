@@ -1,6 +1,6 @@
 {
   "name": "chess-auto-review-extension",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "scripts": {
     "build": "tsc && esbuild src/content.ts src/background.ts src/offscreen.ts --bundle --loader:.svg=dataurl --outdir=extension --target=chrome116 && npm run copy-engine",

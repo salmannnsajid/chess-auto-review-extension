@@ -1,4 +1,5 @@
 import { pieceImage } from './board.ts';
+import { squareAt } from './board-geometry.ts';
 import { createElement } from './dom.ts';
 
 export interface MoveReplay {
@@ -35,6 +36,10 @@ export const SCAN_ANIMATION_STYLES = `
   .car-mini-marker span { position: absolute; top: 3%; right: 3%; display: grid; place-items: center; width: 42%; aspect-ratio: 1; border: 2px solid #fff; border-radius: 50%;
     background: #fa412d; color: #fff; font-size: 2.6cqi; font-weight: 900; line-height: 1; letter-spacing: -0.05em; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
     animation: car-marker-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .car-mini-coord { position: absolute; z-index: 1; color: #779556; font-size: clamp(8px, 3.2cqi, 11px); font-weight: 700; line-height: 1; pointer-events: none; }
+  .car-mini-square[data-dark="true"] .car-mini-coord { color: #ebecd0; }
+  .car-mini-rank { top: 4%; left: 6%; }
+  .car-mini-file { right: 6%; bottom: 4%; }
   .car-mini-piece { position: absolute; inset: 5%; background: center / contain no-repeat; }
   .car-mini-mover { position: absolute; top: 0; left: 0; z-index: 2; width: 12.5%; height: 12.5%; background: center / 90% no-repeat;
     filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5)); transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -49,12 +54,11 @@ export const SCAN_ANIMATION_STYLES = `
   .car-mini-badge strong { padding: 2px 10px; border-radius: 6px; background: #fa412d; color: #fff; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .car-mini-badge span { color: #ff8a7e; font-size: 12px; font-weight: 700; }
   .car-scan-caption { margin: 0; overflow: hidden; max-width: 100%; color: #a7a6a2; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-  .car-scan-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .car-scan-pill { display: flex; align-items: baseline; gap: 6px; margin: 0; padding: 5px 12px; border-radius: 999px; background: #1f1d1a; color: #a7a6a2; font-size: 12px; }
-  .car-scan-pill strong { color: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }
-  .car-scan-blunders strong { color: #fa412d; }
-  .car-scan-blunders[data-pop="true"] strong { display: inline-block; animation: car-pop 0.5s ease-out; }
-  .car-scan-time { border: 1px solid #81b64c; background: rgba(129, 182, 76, 0.14); color: #c5e1a5; }
+  .car-scan-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .car-scan-stat { display: grid; gap: 2px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #1f1d1a; color: #a7a6a2; font-size: 12px; }
+  .car-scan-stat strong { justify-self: start; color: #fff; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .car-scan-blunders[data-found="true"] strong { color: #fa412d; }
+  .car-scan-blunders[data-pop="true"] strong { animation: car-pop 0.5s ease-out; }
   .car-scan-detail { display: none; box-sizing: border-box; gap: 10px; width: 100%; padding: 14px; border-radius: 12px; background: #1f1d1a; }
   .car-scan-detail[data-pop="true"] { animation: car-detail-in 0.35s ease-out; }
   .car-scan-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -79,9 +83,6 @@ export const SCAN_ANIMATION_STYLES = `
   .car-scan-dot[data-state="current"] { background: #e8e6e3; animation: car-dot-pulse 1s ease-in-out infinite; }
   .car-scan-dot[data-state="clean"] { background: #81b64c; }
   .car-scan-dot[data-state="blunder"] { background: #fa412d; }
-  .car-scan-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; color: #8b8987; font-size: 11px; list-style: none; }
-  .car-scan-legend li { display: flex; align-items: center; gap: 5px; }
-  .car-scan-legend li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--car-dot); }
   @keyframes car-dot-pulse { 50% { opacity: 0.35; } }
   @keyframes car-sweep { from { background-position: 150% 0; } to { background-position: -100% 0; } }
   @keyframes car-fade { to { opacity: 0; } }
@@ -159,7 +160,7 @@ function preloadPieces() {
   }
 }
 
-export function createMiniBoard() {
+export function createMiniBoard({ coordinates = false } = {}) {
   preloadPieces();
   const element = createElement('div', 'car-mini');
   element.setAttribute('aria-hidden', 'true');
@@ -183,6 +184,8 @@ export function createMiniBoard() {
   marker.hidden = true;
   marker.append(createElement('span', undefined, '??'));
   element.append(...squares, mover, marker, badge);
+  const rankLabels = coordinates ? squares.filter((_, index) => index % 8 === 0).map((square) => square.appendChild(createElement('span', 'car-mini-coord car-mini-rank'))) : [];
+  const fileLabels = coordinates ? squares.slice(56).map((square) => square.appendChild(createElement('span', 'car-mini-coord car-mini-file'))) : [];
 
   let shownPieces = EMPTY_BOARD;
   const timers = new Set<number>();
@@ -212,6 +215,11 @@ export function createMiniBoard() {
     }
   }
 
+  function labelCoordinates(blackAtBottom: boolean) {
+    rankLabels.forEach((label, row) => (label.textContent = squareAt({ column: 0, row }, blackAtBottom)[1]));
+    fileLabels.forEach((label, column) => (label.textContent = squareAt({ column, row: 7 }, blackAtBottom)[0]));
+  }
+
   function cancel() {
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
@@ -237,6 +245,7 @@ export function createMiniBoard() {
       const fromIndex = squareIndex(replay.from, replay.blackAtBottom);
       const toIndex = squareIndex(replay.to, replay.blackAtBottom);
       const before = boardPieces(replay.fenBefore, replay.blackAtBottom);
+      labelCoordinates(replay.blackAtBottom);
       drawPieces(before);
 
       later(() => {
@@ -304,12 +313,6 @@ export function createWinChange() {
   };
 }
 
-function legendItem(text: string, colour: string) {
-  const item = createElement('li', undefined, text);
-  item.style.setProperty('--car-dot', colour);
-  return item;
-}
-
 export function createScanAnimation() {
   const element = createElement('div', 'car-scan');
   element.hidden = true;
@@ -322,13 +325,12 @@ export function createScanAnimation() {
 
   const caption = createElement('p', 'car-scan-caption');
   const stats = createElement('div', 'car-scan-stats');
-  const blunders = createElement('p', 'car-scan-pill car-scan-blunders');
+  const blunders = createElement('p', 'car-scan-stat car-scan-blunders');
   const blunderCount = createElement('strong', undefined, '0');
-  const blunderLabel = createElement('span', undefined, 'blunders found');
-  blunders.append(blunderCount, blunderLabel);
-  const timeLeft = createElement('p', 'car-scan-pill car-scan-time');
+  blunders.append(createElement('span', undefined, 'Blunders found'), blunderCount);
+  const timeLeft = createElement('p', 'car-scan-stat');
   const timeLeftValue = createElement('strong');
-  timeLeft.append(timeLeftValue, 'left');
+  timeLeft.append(createElement('span', undefined, 'Time left'), timeLeftValue);
   stats.append(blunders, timeLeft);
 
   const winChange = createWinChange();
@@ -345,10 +347,7 @@ export function createScanAnimation() {
   gamesLabel.append(gamesDone, gamesWithBlunders);
   const dots = createElement('ol', 'car-scan-dots');
   dots.setAttribute('aria-hidden', 'true');
-  const legend = createElement('ul', 'car-scan-legend');
-  legend.setAttribute('aria-hidden', 'true');
-  legend.append(legendItem('No blunders', '#81b64c'), legendItem('Blunder', '#fa412d'), legendItem('Not analysed yet', '#3c3a37'));
-  games.append(gamesLabel, dots, legend);
+  games.append(gamesLabel, dots);
   games.hidden = true;
 
   element.append(board.element, caption, stats, detail, games);
@@ -376,7 +375,7 @@ export function createScanAnimation() {
   function countBlunder() {
     blunderTotal++;
     blunderCount.textContent = String(blunderTotal);
-    blunderLabel.textContent = blunderTotal === 1 ? 'blunder found' : 'blunders found';
+    blunders.dataset.found = 'true';
     restartAnimation(blunders, 'pop');
   }
 
@@ -461,7 +460,7 @@ export function createScanAnimation() {
       sweep.hidden = false;
       blunderTotal = 0;
       blunderCount.textContent = '0';
-      blunderLabel.textContent = 'blunders found';
+      blunders.dataset.found = 'false';
       timeLeftValue.textContent = time;
       stats.hidden = false;
       detail.replaceChildren();

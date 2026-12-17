@@ -56,11 +56,11 @@ export const PATTERNS_STYLES = `
   .car-why-head span { color: #ff7769; font-weight: 700; font-variant-numeric: tabular-nums; }
   .car-why-reason { color: #fff; font-weight: 600; }
   .car-why-better { color: #a3d160; }
-  .car-why ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .car-why li { padding: 2px 9px; border-radius: 999px; background: #34322f; color: #d0cfcc; font-size: 12px; font-weight: 600; }
+  .car-replay-game { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .car-replay-game li { padding: 2px 9px; border-radius: 999px; background: #34322f; color: #d0cfcc; font-size: 12px; font-weight: 600; }
   .car-replay-list { position: relative; min-height: 160px; }
   .car-replay-list > .car-blunders { position: absolute; inset: 0; align-content: start; overflow-y: scroll; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #6b6966 #262421; }
-  .car-replay-board { display: grid; gap: 12px; }
+  .car-replay-board { display: grid; align-content: start; gap: 12px; }
   .car-patterns .car-mini { max-width: 340px; }
   .car-patterns .car-mini-badge { display: none; }
   .car-blunders { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -72,7 +72,9 @@ export const PATTERNS_STYLES = `
   .car-blunder-replay:hover { background: #34322f; }
   .car-replay-hint { color: #8b8987; font-size: 12px; }
   .car-blunder-move { min-width: 76px; padding: 3px 8px; border-radius: 6px; background: #fa412d; color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; }
+  .car-blunder-game { display: grid; min-width: 0; }
   .car-blunder-opponent { overflow: hidden; color: #d0cfcc; text-overflow: ellipsis; white-space: nowrap; }
+  .car-blunder-date { color: #8b8987; font-size: 12px; white-space: nowrap; }
   .car-blunder-drop { color: #ff7769; font-weight: 700; font-variant-numeric: tabular-nums; }
   .car-blunder a { color: #a3d160; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .car-blunder a:hover { text-decoration: underline; }
@@ -267,24 +269,27 @@ function moveText({ moveNumber, playerIsWhite, san }: CostlyBlunder) {
   return `${moveNumber}${playerIsWhite ? '.' : '...'} ${san}`;
 }
 
+const playedOn = (playedAt: number) => new Date(playedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
 function blunderReplays(report: PatternReport) {
-  const board = createMiniBoard();
+  const board = createMiniBoard({ coordinates: true });
   const winChange = createWinChange();
   const boardColumn = createElement('div', 'car-replay-board');
   const why = createElement('div', 'car-why');
   why.setAttribute('aria-live', 'polite');
-  boardColumn.append(board.element, winChange.element);
+  const game = createElement('ul', 'car-replay-game');
+  boardColumn.append(board.element, game, winChange.element);
   const list = createElement('ol', 'car-blunders');
   const buttons: HTMLButtonElement[] = [];
 
   function explain(blunder: CostlyBlunder) {
     const head = createElement('p', 'car-why-head');
     head.append(createElement('strong', 'car-blunder-move', `${moveText(blunder)}??`), createElement('span', undefined, `−${Math.round(blunder.drop)}% win chance`));
-    const tags = createElement('ul');
-    tags.append(...[`vs ${blunder.opponent}`, ...blunderTags(blunder)].map((tag) => createElement('li', undefined, tag)));
+    game.replaceChildren(
+      ...[`vs ${blunder.opponent}`, ...(blunder.playedAt === null ? [] : [playedOn(blunder.playedAt)]), ...blunderTags(blunder)].map((tag) => createElement('li', undefined, tag)),
+    );
     why.replaceChildren(head, createElement('p', 'car-why-reason', blunder.reason));
     if (blunder.better) why.append(createElement('p', 'car-why-better', blunder.better));
-    why.append(tags);
   }
 
   function replay(blunder: CostlyBlunder, button: HTMLButtonElement) {
@@ -300,12 +305,12 @@ function blunderReplays(report: PatternReport) {
     const row = createElement('li', 'car-blunder');
     const button = createElement('button', 'car-blunder-replay');
     button.type = 'button';
-    button.setAttribute('aria-label', `Replay ${moveText(blunder)} against ${blunder.opponent}, which cost ${Math.round(blunder.drop)}% win chance`);
-    button.append(
-      createElement('span', 'car-blunder-move', moveText(blunder)),
-      createElement('span', 'car-blunder-opponent', `vs ${blunder.opponent}`),
-      createElement('span', 'car-blunder-drop', `−${Math.round(blunder.drop)}%`),
-    );
+    const date = blunder.playedAt === null ? null : playedOn(blunder.playedAt);
+    button.setAttribute('aria-label', `Replay ${moveText(blunder)} against ${blunder.opponent}${date ? ` on ${date}` : ''}, which cost ${Math.round(blunder.drop)}% win chance`);
+    const game = createElement('span', 'car-blunder-game');
+    game.append(createElement('span', 'car-blunder-opponent', `vs ${blunder.opponent}`));
+    if (date) game.append(createElement('span', 'car-blunder-date', date));
+    button.append(createElement('span', 'car-blunder-move', moveText(blunder)), game, createElement('span', 'car-blunder-drop', `−${Math.round(blunder.drop)}%`));
     button.onclick = () => replay(blunder, button);
     buttons.push(button);
     row.append(button);

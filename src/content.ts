@@ -1,4 +1,4 @@
-import { isValidUsername, loadRecentGames, TIME_CLASSES, type TimeClassChoice } from './chess-com-archive.ts';
+import { isValidUsername, loadRecentGames, MONTHS_SEARCHED, TIME_CLASSES, type TimeClassChoice } from './chess-com-archive.ts';
 import { gameOnPage, loadFinishedGame, type GameAddress } from './chess-com-game.ts';
 import { createElement } from './dom.ts';
 import {
@@ -68,10 +68,11 @@ import { createScanAnimation, SCAN_ANIMATION_STYLES, type BlunderReplay } from '
     .car-panel[data-centered="true"] .car-header { padding: 14px 18px; }
     .car-panel[data-centered="true"] .car-title { font-size: 17px; }
     .car-panel[data-centered="true"] .car-body { gap: 14px; padding: 18px 22px 22px; }
-    .car-panel[data-centered="true"] .car-mini { max-width: clamp(160px, calc(100vh - 470px), 340px); }
+    .car-panel[data-centered="true"]:not([data-layout="results"]) .car-mini { max-width: clamp(160px, calc(100vh - 470px), 340px); }
     .car-panel[data-centered="true"] .car-scan-caption { font-size: 13px; }
     .car-panel[data-centered="true"] .car-header { position: sticky; top: 0; z-index: 5; }
     .car-panel[data-centered="true"][data-layout="analysis"] :is(.car-count, .car-progress) { display: none; }
+    .car-panel[data-running="true"][data-layout="analysis"] .car-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .car-panel[data-running="true"][data-layout="analysis"] .car-button { border: 1px solid #4a4845; background: none; color: #d0cfcc; font-weight: 600; }
     .car-panel[data-running="true"][data-layout="analysis"] .car-button:hover { background: #34322f; color: #fff; filter: none; }
     .car-panel[data-centered="true"][data-layout="results"] { width: min(920px, calc(100vw - 32px)); }
@@ -86,8 +87,7 @@ import { createScanAnimation, SCAN_ANIMATION_STYLES, type BlunderReplay } from '
       .car-panel[data-centered="true"][data-layout="analysis"] .car-body > *,
       .car-panel[data-centered="true"][data-layout="analysis"] .car-scan > * { grid-column: 2; }
       .car-panel[data-centered="true"][data-layout="analysis"] .car-mini { grid-row: 1 / -1; grid-column: 1; width: var(--car-board); max-width: none; }
-      .car-panel[data-centered="true"][data-layout="analysis"] .car-scan-caption { color: #fff; font-size: 15px; font-weight: 600; white-space: normal; }
-      .car-panel[data-centered="true"][data-layout="analysis"] .car-scan-stats { justify-content: flex-start; }
+      .car-panel[data-centered="true"][data-layout="analysis"] .car-scan-caption { color: #e8e6e3; font-size: 14px; font-weight: 600; white-space: normal; }
       .car-panel[data-centered="true"][data-layout="analysis"] .car-scan-detail { display: grid; }
       .car-panel[data-centered="true"][data-layout="analysis"] .car-mini-badge { display: none; }
     }
@@ -102,6 +102,7 @@ import { createScanAnimation, SCAN_ANIMATION_STYLES, type BlunderReplay } from '
     .car-count { margin: 0; color: #a7a6a2; font-size: 12px; }
     .car-count strong { display: block; color: #fff; font-size: 28px; line-height: 1.1; }
     .car-status { margin: 0; }
+    .car-status-notice { display: block; padding: 10px 12px; border: 1px solid rgba(246, 196, 69, 0.5); border-radius: 8px; background: rgba(246, 196, 69, 0.12); color: #f6d47a; font-weight: 600; }
     .car-field { display: grid; gap: 4px; color: #a7a6a2; font-size: 12px; }
     .car-input { padding: 7px 8px; border: 1px solid #3c3a37; border-radius: 6px; background: #1f1d1a; color: #fff; font: inherit; }
     .car-input[aria-invalid="true"] { border-color: #c84b31; }
@@ -464,6 +465,10 @@ import { createScanAnimation, SCAN_ANIMATION_STYLES, type BlunderReplay } from '
         secondaryButton.textContent = 'Back';
         secondaryButton.onclick = () => leaveScanForm();
       },
+      showScanNotice(message: string) {
+        this.showScanForm(message);
+        status.replaceChildren(createElement('span', 'car-status-notice', message));
+      },
       showScanProgress(message: string, done: number, total: number, subject: string) {
         useScanLayout(true, `${SCAN_PROGRESS_TITLE} ${subject}${total ? ` · ${done}/${total}` : ''}`, 'analysis');
         root.dataset.running = 'true';
@@ -664,7 +669,7 @@ import { createScanAnimation, SCAN_ANIMATION_STYLES, type BlunderReplay } from '
       return;
     }
     if (scanGames.length === 0) {
-      panel?.showScanForm(`${player} has no ${gamesNoun} to analyse.`);
+      panel?.showScanNotice(`${player} has no ${gamesNoun} in the last ${MONTHS_SEARCHED} months they played.`);
       return;
     }
 
